@@ -16,7 +16,7 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import FFMPEG, FFPROBE, _run
+from .nodes import FFMPEG, FFPROBE, _run, probe_fps
 
 RATIOS = {
     "9:16 竖屏": (9, 16),
@@ -201,26 +201,36 @@ class TelaConcat:
                 wav_path = os.path.join(tmp, "full.wav")
                 _write_wav(wav_path, audio["waveform"], audio["sample_rate"])
 
-            def encode(pattern, dst, keep_sec, skip_sec=None):
+            def encode(pattern, dst, keep_sec, skip_sec=None, interp=False):
                 cmd = [FFMPEG, "-y", "-v", "error", "-framerate", "24", "-i", pattern]
                 if wav_path:
                     if skip_sec is not None:
                         cmd += ["-ss", "%.5f" % skip_sec, "-t", "%.5f" % keep_sec, "-i", wav_path]
                     else:
                         cmd += ["-t", "%.5f" % keep_sec, "-i", wav_path]
-                cmd += ["-vf", "scale=%d:%d,setsar=1,format=yuv420p" % (W, H),
-                        "-r", "%.6f" % fps, "-fps_mode", "cfr"]
+                vf = "scale=%d:%d,setsar=1,format=yuv420p" % (W, H)
+                if interp and fps > 24.05:
+                    # 24 → 高帧率：用运动插值补帧，别用 -r（那是重复帧，每 4~5 帧顿一下）
+                    vf += (",minterpolate=fps=%.6f:mi_mode=mci:mc_mode=aobmc"
+                           ":me_mode=bidir:vsbmc=1" % fps)
+                cmd += ["-vf", vf, "-r", "%.6f" % fps, "-fps_mode", "cfr"]
                 cmd += (["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-shortest"] if wav_path else ["-an"])
                 cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "medium", dst]
                 _run(cmd)
 
             mid_mp4 = os.path.join(tmp, "mid.mp4")
-            encode(dump(mid, "mid"), mid_mp4, mid.shape[0] / 24.0, head / 24.0)
+            encode(dump(mid, "mid"), mid_mp4, mid.shape[0] / 24.0, head / 24.0, interp=True)
 
             def norm(src, dst):
+                sfps = probe_fps(src)
+                vf = ("scale=%d:%d:force_original_aspect_ratio=decrease,"
+                      "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p" % (W, H, W, H))
+                if fps > sfps + 0.05:
+                    # A/B 是原生的低帧率，目标更高时补帧，别用 -r（重复帧会顿）
+                    vf += (",minterpolate=fps=%.6f:mi_mode=mci:mc_mode=aobmc"
+                           ":me_mode=bidir:vsbmc=1" % fps)
                 _run([FFMPEG, "-y", "-v", "error", "-i", src,
-                      "-vf", "scale=%d:%d:force_original_aspect_ratio=decrease,"
-                             "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p" % (W, H, W, H),
+                      "-vf", vf,
                       "-r", "%.6f" % fps, "-fps_mode", "cfr",
                       "-c:v", "libx264", "-crf", "16",
                       "-c:a", "aac", "-b:a", "192k", "-ac", "2",
@@ -240,20 +250,24 @@ class TelaConcat:
                     f.write("file '%s'\n" % p.replace("'", "'\\''"))
 
             final = os.path.join(out_root, name + ".mp4")
+            # 最后一条也重编码，把三段的时间戳彻底拉齐（copy 拼接偶发段间空隙，播放会顿）
             _run([FFMPEG, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst,
-                  "-c", "copy", "-movflags", "+faststart", final])
+                  "-vf", "setsar=1,format=yuv420p", "-r", "%.6f" % fps, "-fps_mode", "cfr",
+                  "-c:v", "libx264", "-crf", "16", "-preset", "medium",
+                  "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+                  "-movflags", "+faststart", final])
 
             mid_raw_out = ""
             if want_mid:
                 mid_raw_out = os.path.join(out_root, name + "_中间段原片.mp4")
-                encode(dump(images, "raw"), mid_raw_out, total / 24.0)
+                encode(dump(images, "raw"), mid_raw_out, total / 24.0, interp=True)
                 import shutil as _sh
                 _sh.copyfile(mid_mp4, os.path.join(out_root, name + "_中间段掐帧.mp4"))
 
             demo = ""
             if want_demo:
-                a_fps = float(pkg.get("a_fps") or 24.0) or 24.0
-                b_fps = float(pkg.get("b_fps") or 24.0) or 24.0
+                a_fps = probe_fps(a_path) or 24.0
+                b_fps = (probe_fps(b_path) or 24.0) if b_path else 24.0
                 a_sec = a_n / a_fps
                 mid_sec = mid.shape[0] / 24.0
                 b_sec = b_n / b_fps if b_n else 0.0

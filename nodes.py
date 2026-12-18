@@ -111,6 +111,37 @@ def ensure_24fps(path, tag=""):
     return dst
 
 
+def detect_real_fps(path, probe_frames=120):
+    """容器标的 30fps 可能只是 24/25fps 内容 + 重复帧（pulldown），按帧差估真实帧率。
+
+    实测一部 30fps 标记的片子，每 5 帧有 1 帧和前一帧几乎相同（差 0.006），
+    真实内容只有 24fps。当成 30fps 处理就会把这些重复帧留在成片里 → 看着一顿一顿。
+    """
+    fps = probe_fps(path)
+    if fps <= 0:
+        return 24.0, 0.0
+    W, H = 96, 170
+    try:
+        raw = _run([FFMPEG, "-v", "error", "-i", path,
+                    "-vf", "scale=%d:%d" % (W, H), "-frames:v", str(probe_frames),
+                    "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+    except Exception:
+        return fps, 0.0
+    v = np.frombuffer(raw, np.uint8)
+    n = len(v) // (W * H)
+    if n < 10:
+        return fps, 0.0
+    a = v[:n * W * H].reshape(n, H, W).astype(np.float32)
+    d = np.abs(np.diff(a, axis=0)).mean(axis=(1, 2))
+    dup = float((d < 0.15).sum()) / max(1, len(d))
+    if dup < 0.06:
+        return fps, dup
+    for cand in (24.0, 25.0, 23.976, 29.97):
+        if abs(fps * (1.0 - dup) - cand) < 1.5:
+            return cand, dup
+    return fps, dup
+
+
 def load_frames(path, start, count):
     n_total, w, h = probe_video(path)
     start = max(0, min(start, max(0, n_total - 1)))
@@ -201,9 +232,13 @@ class TelaBridgePins:
         if not a_path:
             raise RuntimeError("前段视频没接：要么接「分割包」，要么用 LoadVideo 选前段视频。")
 
-        # A/B 已经是成片帧率（Split 切的时候顺手转了）；独立接的两段视频原样用，拼接时再统一
-        a_fps = probe_fps(a_path)
-        b_fps = probe_fps(b_path) if b_path else 0.0
+        # A/B 已经是真实帧率（Split 切的时候去掉了 pulldown 重复帧）；独立接的两段这里现探
+        if split.get("src_fps"):
+            a_fps = float(split["src_fps"])
+            b_fps = a_fps
+        else:
+            a_fps, _ = detect_real_fps(a_path)
+            b_fps = detect_real_fps(b_path)[0] if b_path else 0.0
 
         # 成片帧率：段参数里填了就用手填的，=0 就跟源视频
         out_fps = int(seg.get("out_fps", 0) or 0)

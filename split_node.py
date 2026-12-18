@@ -13,7 +13,8 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import FFMPEG, FFPROBE, _run, ensure_24fps, probe_fps, probe_video, video_path
+from .nodes import (FFMPEG, FFPROBE, _run, detect_real_fps, ensure_24fps, probe_fps,
+                    probe_video, video_path)
 
 
 def _video_out(path):
@@ -108,20 +109,22 @@ class TelaBridgeSplit:
         if not src or not os.path.isfile(src):
             raise RuntimeError("长视频没接上，用 LoadVideo 选一条片子。")
 
-        # 切点按「秒」算，不依赖源帧率；A/B 顺手重采样到成片帧率
+        # 切点按「秒」算；A/B 先归到「真实帧率」（30fps 标记但含重复帧的片子会自动降到 24）
         src_fps = probe_fps(src)
+        real_fps, dup = detect_real_fps(src)
         n, sw, sh = probe_video(src)
         dur = n / src_fps if src_fps > 0 else 0.0
         total = int(seg["total"])
         out_fps_cfg = int(seg.get("out_fps", 0) or 0)
-        target_fps = float(out_fps_cfg) if out_fps_cfg > 0 else float(src_fps)
+        target_fps = float(out_fps_cfg) if out_fps_cfg > 0 else float(real_fps)
         target_fps = max(1.0, min(120.0, target_fps))
-        if out_fps_cfg > 0 and abs(target_fps - src_fps) >= 0.05:
-            fps_note = "源 %.2ffps → A/B 自动转 %g fps 再切\n" % (src_fps, target_fps)
-        elif out_fps_cfg > 0:
-            fps_note = "源 %.2ffps = 手填 %g fps，A/B 原样切不转码\n" % (src_fps, target_fps)
-        else:
-            fps_note = "成片帧率跟源 %.2ffps，A/B 原样切\n" % (src_fps,)
+        base_fps = min(float(real_fps), target_fps)
+        notes = []
+        if dup >= 0.06:
+            notes.append("源 %s：容器标 %.0ffps，实测有效 %.0ffps（%.0f%% 是重复帧，已去掉）"
+                         % (os.path.basename(src), src_fps, real_fps, dup * 100))
+        notes.append("A/B 切分帧率 %g，成片 %g" % (base_fps, target_fps))
+        fps_note = "\n".join(notes) + "\n"
 
         t0 = max(0.0, float(中间段起点秒))
         seg_sec = total / 24.0
@@ -134,20 +137,20 @@ class TelaBridgeSplit:
                 "后段就没了。把起点往前挪，或把「段参数」的时长调短。"
                 % (n, dur, src_fps, t0, seg_sec, total))
 
-        a_frames = int(round(t0 * target_fps))
-        b_frames = int(round((dur - t1) * target_fps))
+        a_frames = int(round(t0 * base_fps))
+        b_frames = int(round((dur - t1) * base_fps))
         head = fps_note + (
-            "源：%s  %d 帧（%.2f 秒，%.2ffps）%d×%d\n"
+            "源：%s  %d 帧（%.2f 秒，容器 %.2ffps）%d×%d\n"
             "前段 A：0 – %.2f 秒（%d 帧 @%g）\n"
             "空洞  ：%.2f – %.2f 秒（%d 帧 @24fps = %.2f 秒）← 这段交给 Tela 生成\n"
             "后段 B：%.2f – %.2f 秒（%d 帧 @%g）\n"
             % (os.path.basename(src), n, dur, src_fps, sw, sh,
-               t0, a_frames, target_fps,
+               t0, a_frames, base_fps,
                t0, t1, total, seg_sec,
-               t1, dur, b_frames, target_fps)
+               t1, dur, b_frames, base_fps)
         )
         if 只演练:
-            return ({"a_path": "", "b_path": "", "src_fps": src_fps,
+            return ({"a_path": "", "b_path": "", "src_fps": real_fps,
                      "out_fps": int(seg.get("out_fps", 0) or 0),
                      "report": head + "（只演练，没有切文件）"},
                     head + "（只演练，没有切文件）")
@@ -160,14 +163,14 @@ class TelaBridgeSplit:
         a_dst = os.path.join(out_root, "%s_A_%s.mp4" % (base, stamp))
         b_dst = os.path.join(out_root, "%s_B_%s.mp4" % (base, stamp))
         audio = _has_audio(src)
-        cut_frames(src, a_dst, 0.0, t0, audio, target_fps)
-        cut_frames(src, b_dst, t1, dur, audio, target_fps)
+        cut_frames(src, a_dst, 0.0, t0, audio, base_fps)
+        cut_frames(src, b_dst, t1, dur, audio, base_fps)
 
         report = head + "A → %s\nB → %s\n音频：%s" % (
             os.path.basename(a_dst), os.path.basename(b_dst), "保留" if audio else "源无音轨")
         print("[TelaBridgeSplit]\n" + report)
         return ({"a_path": a_dst, "b_path": b_dst, "report": report,
-                 "src_fps": src_fps, "out_fps": int(seg.get("out_fps", 0) or 0)}, report)
+                 "src_fps": real_fps, "out_fps": int(seg.get("out_fps", 0) or 0)}, report)
 
 
 class TelaSaveVideo:
