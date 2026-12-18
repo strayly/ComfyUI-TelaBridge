@@ -72,6 +72,45 @@ def probe_video(path):
     return n, w, h
 
 
+def probe_fps(path):
+    """读源视频真实帧率。"""
+    out = _run([FFPROBE, "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=r_frame_rate",
+                "-of", "default=noprint_wrappers=1:nokey=1", path]).decode("utf-8", "replace").strip()
+    try:
+        num, den = out.split("/")
+        return float(num) / float(den or 1)
+    except Exception:
+        return 24.0
+
+
+def ensure_24fps(path, tag=""):
+    """源不是 24fps 就先转一份 24fps 副本（时长不变）。
+
+    不转的话，30fps 素材的帧会被铺到 24fps 时间轴上，A/B 段整体慢 1.25 倍，
+    和 24fps 的生成段拼在一起就是忽快忽慢的“卡顿”。
+    """
+    if not path or not os.path.isfile(path):
+        return path
+    fps = probe_fps(path)
+    if abs(fps - 24.0) < 0.05:
+        return path
+    import folder_paths
+    out_dir = os.path.join(folder_paths.get_output_directory(), "_norm24")
+    os.makedirs(out_dir, exist_ok=True)
+    dst = os.path.join(out_dir, "%s_24fps.mp4" % os.path.splitext(os.path.basename(path))[0])
+    if (not os.path.exists(dst)) or os.path.getmtime(dst) < os.path.getmtime(path):
+        print("[TelaBridge] %s%s 是 %.2ffps，先转 24fps 副本：%s"
+              % (tag, os.path.basename(path), fps, dst))
+        cmd = [FFMPEG, "-y", "-v", "error", "-i", path,
+               "-vf", "fps=24", "-fps_mode", "cfr",
+               "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+               "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+               "-movflags", "+faststart", dst]
+        _run(cmd)
+    return dst
+
+
 def load_frames(path, start, count):
     n_total, w, h = probe_video(path)
     start = max(0, min(start, max(0, n_total - 1)))
@@ -161,6 +200,11 @@ class TelaBridgePins:
             source = "两条现成视频" if b_path else "只有前段，往后延长"
         if not a_path:
             raise RuntimeError("前段视频没接：要么接「分割包」，要么用 LoadVideo 选前段视频。")
+
+        # 钉帧和生成段都按 24fps 算，源是 25/30fps 就先归一，否则 A/B 段会被拉慢
+        a_path = ensure_24fps(a_path, "A ")
+        if b_path:
+            b_path = ensure_24fps(b_path, "B ")
 
         extend = not b_path          # 没有后段 = 延长模式：只钉开头，尾巴不锁
         total = int(中间段帧数)

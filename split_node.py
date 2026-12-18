@@ -13,7 +13,7 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import FFMPEG, FFPROBE, _run, probe_video, video_path
+from .nodes import FFMPEG, FFPROBE, _run, ensure_24fps, probe_fps, probe_video, video_path
 
 
 def _video_out(path):
@@ -107,6 +107,13 @@ class TelaBridgeSplit:
         if not src or not os.path.isfile(src):
             raise RuntimeError("长视频没接上，用 LoadVideo 选一条片子。")
 
+        # 整条链路按 24fps 算帧号和时长，源是 25/30fps 先归一，切点才落在对的秒上
+        src_fps = probe_fps(src)
+        fps_note = ""
+        if abs(src_fps - 24.0) >= 0.05:
+            src = ensure_24fps(src, "长视频 ")
+            fps_note = "源 %.2ffps → 已转 24fps 再切\n" % src_fps
+
         n, sw, sh = probe_video(src)
         total = int(seg["total"])
         cut0 = int(round(float(中间段起点秒) * 24.0))
@@ -120,7 +127,7 @@ class TelaBridgeSplit:
                 % (n, n / 24.0, float(中间段起点秒), total, total / 24.0))
 
         a_frames, b_frames = cut0, n - cut1
-        head = (
+        head = fps_note + (
             "源：%s  %d 帧（%.2f 秒）%d×%d\n"
             "前段 A：帧 0..%d（%d 帧，%.2f 秒）\n"
             "空洞  ：帧 %d..%d（%d 帧，%.2f 秒）← 这段交给 Tela 生成\n"

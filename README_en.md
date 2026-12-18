@@ -150,6 +150,7 @@ Frames sampled across window boundaries in the long-take run. Frames 5 and 6 gro
 - **`persona_pack` cannot be wired.** That input is a socketless widget in Mie-Tela; copy the path from `TelaActorPack`'s output by hand.
 - **Frame Pins and First/Last Frame are mutually exclusive.** Mie-Tela's `validate_frame_pins` rejects pinning a frame that is already locked.
 - **Length snaps to 17k+5.** "4.0 s" is really 107 frames (4.46 s), not 96.
+- **Sources are normalized to 24 fps.** The whole chain counts frames and seconds at 24 fps, so any 25/30 fps source is first copied to 24 fps (`output/_norm24/`, original untouched, converted once per file). Skip this and the A/B segments get stretched onto a 24 fps timeline at 1.25× their duration, which reads as stutter against the 24 fps generated middle. Measured: a 30 fps / 321-frame / 10.70 s clip becomes 24 fps / 257 frames / 10.71 s — same length.
 
 ## License
 

@@ -152,6 +152,7 @@ git clone https://github.com/strayly/ComfyUI-TelaBridge.git
 - **`persona_pack` 连不上线。** Mie-Tela 那个输入是 socketless widget，只能手填路径；`TelaActorPack` 输出的路径得手动复制进去。
 - **Frame Pins 和 First/Last Frame 互斥。** 同一帧既被锁又被钉，Mie-Tela 的 `validate_frame_pins` 会拦。
 - 生成段帧数吸附 17k+5，所以「4.0 秒」实际可能是 107 帧（4.46 秒），不是正好 96。
+- **源素材自动转 24fps。** 整条链路按 24fps 算帧号、算时长，25/30fps 的素材会先转一份 24fps 副本（放在 `output/_norm24/`，原文件不动，同一文件只转一次）。不转的话 A/B 段会被铺到 24fps 时间轴上慢 1.25 倍，和 24fps 的生成段拼起来就是忽快忽慢的卡顿。实测 30fps、321 帧、10.70 秒的素材转完是 24fps、257 帧、10.71 秒，时长不变。
 
 ## 许可
 
