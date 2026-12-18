@@ -195,6 +195,8 @@ class TelaConcat:
         try:
             H, W = int(images.shape[1]), int(images.shape[2])
             mid = images[head:total - tail]
+            print("[TelaConcat] images=%d 帧  head=%d tail=%d 中间段留下 %d 帧（%.2f 秒）成片 %g fps"
+                  % (total, head, tail, mid.shape[0], mid.shape[0] / 24.0, fps), flush=True)
 
             wav_path = None
             if audio is not None:
@@ -214,7 +216,12 @@ class TelaConcat:
                     vf += (",minterpolate=fps=%.6f:mi_mode=mci:mc_mode=aobmc"
                            ":me_mode=bidir:vsbmc=1" % fps)
                 cmd += ["-vf", vf, "-r", "%.6f" % fps, "-fps_mode", "cfr"]
-                cmd += (["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-shortest"] if wav_path else ["-an"])
+                if wav_path:
+                    # 音频比画面短时补静音，别用 -shortest：那样音频短一截就会把画面也砍掉
+                    cmd += ["-af", "apad", "-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+                else:
+                    cmd += ["-an"]
+                cmd += ["-t", "%.5f" % keep_sec]
                 cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "medium", dst]
                 _run(cmd)
 
