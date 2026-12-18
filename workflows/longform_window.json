@@ -127,8 +127,7 @@
           "name": "width",
           "type": "INT",
           "widget": {
-            "name": "width",
-            "value": 1344
+            "name": "width"
           },
           "link": 1
         },
@@ -136,8 +135,7 @@
           "name": "height",
           "type": "INT",
           "widget": {
-            "name": "height",
-            "value": 768
+            "name": "height"
           },
           "link": 2
         },
@@ -145,8 +143,7 @@
           "name": "length",
           "type": "INT",
           "widget": {
-            "name": "length",
-            "value": 124
+            "name": "length"
           },
           "link": 3
         }

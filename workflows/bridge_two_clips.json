@@ -24,8 +24,7 @@
           "name": "横竖屏",
           "type": "COMBO",
           "widget": {
-            "name": "横竖屏",
-            "value": "9:16 竖屏"
+            "name": "横竖屏"
           },
           "link": null
         },
@@ -34,8 +33,7 @@
           "name": "百万像素",
           "type": "FLOAT",
           "widget": {
-            "name": "百万像素",
-            "value": 0.52
+            "name": "百万像素"
           },
           "link": null
         },
@@ -44,8 +42,7 @@
           "name": "中间段有效时长秒",
           "type": "FLOAT",
           "widget": {
-            "name": "中间段有效时长秒",
-            "value": 4
+            "name": "中间段有效时长秒"
           },
           "link": null
         },
@@ -54,8 +51,7 @@
           "name": "首尾引导帧数",
           "type": "INT",
           "widget": {
-            "name": "首尾引导帧数",
-            "value": 5
+            "name": "首尾引导帧数"
           },
           "link": null
         }
@@ -150,8 +146,7 @@
           "name": "checkpoint",
           "type": "COMBO",
           "widget": {
-            "name": "checkpoint",
-            "value": "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+            "name": "checkpoint"
           },
           "link": null
         },
@@ -160,8 +155,7 @@
           "name": "text_encoder",
           "type": "COMBO",
           "widget": {
-            "name": "text_encoder",
-            "value": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+            "name": "text_encoder"
           },
           "link": null
         },
@@ -170,8 +164,7 @@
           "name": "video_vae",
           "type": "COMBO",
           "widget": {
-            "name": "video_vae",
-            "value": "minimax_h3_video_vae_int8_convrot.safetensors"
+            "name": "video_vae"
           },
           "link": null
         },
@@ -180,8 +173,7 @@
           "name": "audio_vae",
           "type": "COMBO",
           "widget": {
-            "name": "audio_vae",
-            "value": "minimax_h3_audio_vae_fp32.safetensors"
+            "name": "audio_vae"
           },
           "link": null
         }
@@ -236,8 +228,7 @@
           "name": "width",
           "type": "INT",
           "widget": {
-            "name": "width",
-            "value": 1344
+            "name": "width"
           },
           "link": 1
         },
@@ -246,8 +237,7 @@
           "name": "height",
           "type": "INT",
           "widget": {
-            "name": "height",
-            "value": 768
+            "name": "height"
           },
           "link": 2
         },
@@ -256,8 +246,7 @@
           "name": "length",
           "type": "INT",
           "widget": {
-            "name": "length",
-            "value": 124
+            "name": "length"
           },
           "link": 3
         }
@@ -310,8 +299,7 @@
           "name": "file",
           "type": "COMBO",
           "widget": {
-            "name": "file",
-            "value": "telasplit_long.mp4"
+            "name": "file"
           },
           "link": null
         },
@@ -320,8 +308,7 @@
           "name": "upload",
           "type": "IMAGEUPLOAD",
           "widget": {
-            "name": "upload",
-            "value": "image"
+            "name": "upload"
           },
           "link": null
         }
@@ -384,8 +371,7 @@
           "name": "中间段起点秒",
           "type": "FLOAT",
           "widget": {
-            "name": "中间段起点秒",
-            "value": 13
+            "name": "中间段起点秒"
           },
           "link": null
         },
@@ -395,8 +381,7 @@
           "shape": 7,
           "type": "STRING",
           "widget": {
-            "name": "输出文件夹",
-            "value": "_split"
+            "name": "输出文件夹"
           },
           "link": null
         },
@@ -406,8 +391,7 @@
           "shape": 7,
           "type": "BOOLEAN",
           "widget": {
-            "name": "只演练",
-            "value": false
+            "name": "只演练"
           },
           "link": null
         }
@@ -465,8 +449,7 @@
           "name": "file",
           "type": "COMBO",
           "widget": {
-            "name": "file",
-            "value": "tela_s1.mp4"
+            "name": "file"
           },
           "link": null
         },
@@ -475,8 +458,7 @@
           "name": "upload",
           "type": "IMAGEUPLOAD",
           "widget": {
-            "name": "upload",
-            "value": "image"
+            "name": "upload"
           },
           "link": null
         }
@@ -527,8 +509,7 @@
           "name": "file",
           "type": "COMBO",
           "widget": {
-            "name": "file",
-            "value": "tela_s3.mp4"
+            "name": "file"
           },
           "link": null
         },
@@ -537,8 +518,7 @@
           "name": "upload",
           "type": "IMAGEUPLOAD",
           "widget": {
-            "name": "upload",
-            "value": "image"
+            "name": "upload"
           },
           "link": null
         }
@@ -616,8 +596,7 @@
           "name": "每边钉帧数",
           "type": "INT",
           "widget": {
-            "name": "每边钉帧数",
-            "value": 5
+            "name": "每边钉帧数"
           },
           "link": null
         },
@@ -627,8 +606,7 @@
           "shape": 7,
           "type": "INT",
           "widget": {
-            "name": "后段取帧起点",
-            "value": 0
+            "name": "后段取帧起点"
           },
           "link": null
         }
@@ -711,8 +689,7 @@
           "name": "角色",
           "type": "STRING",
           "widget": {
-            "name": "角色",
-            "value": "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\actorA8"
+            "name": "角色"
           },
           "link": null
         },
@@ -721,8 +698,7 @@
           "name": "启用",
           "type": "BOOLEAN",
           "widget": {
-            "name": "启用",
-            "value": true
+            "name": "启用"
           },
           "link": null
         }
@@ -837,8 +813,7 @@
           "shape": 7,
           "type": "STRING",
           "widget": {
-            "name": "persona_pack",
-            "value": "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\_packed\\actorA8_pack.safetensors"
+            "name": "persona_pack"
           },
           "link": null
         },
@@ -897,8 +872,7 @@
           "name": "value",
           "type": "STRING",
           "widget": {
-            "name": "value",
-            "value": "Seaside stone promenade, flat overcast sky, pale stone railing, dark bicycle with a front basket. The same young woman in a white blouse and denim shorts, same bicycle, same lighting. Camera behind her, eye level, slight handheld sway, single continuous take.\n0.0-0.8s: she stands at the bicycle's left side, both hands on the handlebar, right knee lifts.\n0.8-1.8s: her right leg swings forward across the bicycle frame to the far side.\n1.8-2.6s: her right foot settles on the far pedal, weight shifts onto it.\n2.6-3.2s: her hips lower onto the saddle, both hands still on the handlebar.\n3.2-4.0s: she starts pedaling, the crank turns, the bicycle rolls forward.\nNothing else enters the frame. Natural ambient sound: sea waves, gull cries, bicycle chain clicks."
+            "name": "value"
           },
           "link": null
         }
@@ -993,8 +967,7 @@
           "name": "start_from",
           "type": "COMBO",
           "widget": {
-            "name": "start_from",
-            "value": "empty latent"
+            "name": "start_from"
           },
           "link": null
         },
@@ -1003,8 +976,7 @@
           "name": "seed",
           "type": "INT",
           "widget": {
-            "name": "seed",
-            "value": 20261218
+            "name": "seed"
           },
           "link": null
         },
@@ -1013,8 +985,7 @@
           "name": "steps",
           "type": "INT",
           "widget": {
-            "name": "steps",
-            "value": 6
+            "name": "steps"
           },
           "link": null
         },
@@ -1023,8 +994,7 @@
           "name": "sampler",
           "type": "COMBO",
           "widget": {
-            "name": "sampler",
-            "value": "pika_6"
+            "name": "sampler"
           },
           "link": null
         },
@@ -1033,8 +1003,7 @@
           "name": "scheduler",
           "type": "COMBO",
           "widget": {
-            "name": "scheduler",
-            "value": "default"
+            "name": "scheduler"
           },
           "link": null
         },
@@ -1043,8 +1012,7 @@
           "name": "denoise",
           "type": "FLOAT",
           "widget": {
-            "name": "denoise",
-            "value": 1.0
+            "name": "denoise"
           },
           "link": null
         },
@@ -1054,8 +1022,7 @@
           "shape": 7,
           "type": "FLOAT",
           "widget": {
-            "name": "video_shift",
-            "value": 12.0
+            "name": "video_shift"
           },
           "link": null
         },
@@ -1065,8 +1032,7 @@
           "shape": 7,
           "type": "FLOAT",
           "widget": {
-            "name": "audio_shift",
-            "value": 3.0
+            "name": "audio_shift"
           },
           "link": null
         }
@@ -1173,8 +1139,7 @@
           "name": "输出文件夹",
           "type": "STRING",
           "widget": {
-            "name": "输出文件夹",
-            "value": "telabridge"
+            "name": "输出文件夹"
           },
           "link": null
         },
@@ -1183,8 +1148,7 @@
           "name": "文件名",
           "type": "STRING",
           "widget": {
-            "name": "文件名",
-            "value": ""
+            "name": "文件名"
           },
           "link": null
         },
@@ -1193,8 +1157,7 @@
           "name": "保存中间段",
           "type": "BOOLEAN",
           "widget": {
-            "name": "保存中间段",
-            "value": true
+            "name": "保存中间段"
           },
           "link": null
         },
@@ -1203,8 +1166,7 @@
           "name": "生成分段演示",
           "type": "BOOLEAN",
           "widget": {
-            "name": "生成分段演示",
-            "value": true
+            "name": "生成分段演示"
           },
           "link": null
         }
