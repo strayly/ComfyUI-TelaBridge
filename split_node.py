@@ -13,8 +13,7 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import (FFMPEG, FFPROBE, _run, ensure_24fps, probe_fps,
-                    probe_video, video_path)
+from .nodes import (FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path)
 
 
 def _video_out(path):
@@ -131,7 +130,7 @@ class TelaBridgeSplit:
             raise RuntimeError("中间段起点 %.2f 秒太靠前，前段至少留 1 帧。" % t0)
         if t1 >= dur:
             raise RuntimeError(
-                "切点越界：长视频 %d 帧（%.2f 秒，%.2ffps），中间段从 %.2f 秒起、占 %.2f 秒（%d 帧 @24fps），"
+                "切点越界：长视频 %d 帧（%.2f 秒，%.2ffps），中间段从 %.2f 秒起、占 %.2f 秒，"
                 "后段就没了。把起点往前挪，或把「段参数」的时长调短。"
                 % (n, dur, src_fps, t0, seg_sec, total))
 
@@ -140,7 +139,7 @@ class TelaBridgeSplit:
         head = fps_note + (
             "源：%s  %d 帧（%.2f 秒，容器 %.2ffps）%d×%d\n"
             "前段 A：0 – %.2f 秒（%d 帧 @%g）\n"
-            "空洞  ：%.2f – %.2f 秒（%d 帧 @24fps = %.2f 秒）← 这段交给 Tela 生成\n"
+            "空洞  ：%.2f – %.2f 秒（Tela 生成 %d 帧 = %.2f 秒）← 这段交给 Tela 生成\n"
             "后段 B：%.2f – %.2f 秒（%d 帧 @%g）\n"
             % (os.path.basename(src), n, dur, src_fps, sw, sh,
                t0, a_frames, base_fps,
@@ -184,7 +183,8 @@ class TelaSaveVideo:
                 "文件名": ("STRING", {"default": "",
                                   "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳"}),
                 "帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
-                              "tooltip": "0 = 24fps（Tela 原生时间轴）；填 25/30/60 = 成片按这个帧率存"}),
+                              "tooltip": "0 = 按生成段原生帧率原样存（Tela 出片是 24fps）；"
+                                         "填 25/30/60 = 存的时候补到该帧率"}),
             },
             "optional": {
                 "audio": ("AUDIO",),

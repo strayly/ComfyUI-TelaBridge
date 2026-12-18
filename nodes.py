@@ -84,64 +84,6 @@ def probe_fps(path):
         return 24.0
 
 
-def ensure_24fps(path, tag=""):
-    """源不是 24fps 就先转一份 24fps 副本（时长不变）。
-
-    不转的话，30fps 素材的帧会被铺到 24fps 时间轴上，A/B 段整体慢 1.25 倍，
-    和 24fps 的生成段拼在一起就是忽快忽慢的“卡顿”。
-    """
-    if not path or not os.path.isfile(path):
-        return path
-    fps = probe_fps(path)
-    if abs(fps - 24.0) < 0.05:
-        return path
-    import folder_paths
-    out_dir = os.path.join(folder_paths.get_output_directory(), "_norm24")
-    os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, "%s_24fps.mp4" % os.path.splitext(os.path.basename(path))[0])
-    if (not os.path.exists(dst)) or os.path.getmtime(dst) < os.path.getmtime(path):
-        print("[TelaBridge] %s%s 是 %.2ffps，先转 24fps 副本：%s"
-              % (tag, os.path.basename(path), fps, dst))
-        cmd = [FFMPEG, "-y", "-v", "error", "-i", path,
-               "-vf", "fps=24", "-fps_mode", "cfr",
-               "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
-               "-c:a", "aac", "-b:a", "192k", "-ac", "2",
-               "-movflags", "+faststart", dst]
-        _run(cmd)
-    return dst
-
-
-def detect_real_fps(path, probe_frames=120):
-    """容器标的 30fps 可能只是 24/25fps 内容 + 重复帧（pulldown），按帧差估真实帧率。
-
-    实测一部 30fps 标记的片子，每 5 帧有 1 帧和前一帧几乎相同（差 0.006），
-    真实内容只有 24fps。当成 30fps 处理就会把这些重复帧留在成片里 → 看着一顿一顿。
-    """
-    fps = probe_fps(path)
-    if fps <= 0:
-        return 24.0, 0.0
-    W, H = 96, 170
-    try:
-        raw = _run([FFMPEG, "-v", "error", "-i", path,
-                    "-vf", "scale=%d:%d" % (W, H), "-frames:v", str(probe_frames),
-                    "-f", "rawvideo", "-pix_fmt", "gray", "-"])
-    except Exception:
-        return fps, 0.0
-    v = np.frombuffer(raw, np.uint8)
-    n = len(v) // (W * H)
-    if n < 10:
-        return fps, 0.0
-    a = v[:n * W * H].reshape(n, H, W).astype(np.float32)
-    d = np.abs(np.diff(a, axis=0)).mean(axis=(1, 2))
-    dup = float((d < 0.15).sum()) / max(1, len(d))
-    if dup < 0.06:
-        return fps, dup
-    for cand in (24.0, 25.0, 23.976, 29.97):
-        if abs(fps * (1.0 - dup) - cand) < 1.5:
-            return cand, dup
-    return fps, dup
-
-
 def load_frames(path, start, count):
     n_total, w, h = probe_video(path)
     start = max(0, min(start, max(0, n_total - 1)))
