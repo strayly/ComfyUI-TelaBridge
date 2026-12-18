@@ -90,9 +90,10 @@ class TelaSegSize:
                                         "tooltip": "中间段成片里实际占几秒。生成帧数 = 秒×24 + 头尾各 n 帧"}),
                 "首尾引导帧数": ("INT", {"default": 5, "min": 1, "max": 40, "step": 1,
                                    "tooltip": "每边钉几帧的默认值。1 = 走首尾帧锁，≥2 = 多帧钉"}),
-                "成片帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
-                                  "tooltip": "0 = 跟源视频（源 30fps 就出 30fps）；填 24/25/30/48/60 = 强制。"
-                                             "生成段的内部时间轴永远是 24fps，这里只管最后那条成片。"}),
+                "成片帧率": ("INT", {"default": 30, "min": 0, "max": 120, "step": 1,
+                                  "tooltip": "默认 30。60Hz 屏幕上 30fps 正好 2:2 刷新，24fps 是 2.5:1 会看着一顿一顿。"
+                                             "0 = 跟源的真实帧率；填 24/25/30/48/60 = 强制。"
+                                             "生成段内部永远是 24fps，这里只管最后那条成片，升帧走运动插值。"}),
             },
         }
 
@@ -301,6 +302,10 @@ class TelaConcat:
                          "-of", "csv=p=0", final]).decode().strip()
             others = " / ".join(x for x in (os.path.basename(mid_raw_out) if mid_raw_out else "",
                                             os.path.basename(demo) if demo else "") if x) or "无"
+            fps_hint = ""
+            if 22.5 <= fps <= 25.5:
+                fps_hint = ("\n提示：%.0ffps 在 60Hz 屏上是 2.5:1 刷新，看着会一顿一顿（片子本身帧帧均匀）。"
+                            "要顺就把「成片帧率」填 30。" % fps)
             if extend:
                 report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 延长内容 %d 帧（%.2f 秒），尾部不锁\n"
@@ -308,7 +313,7 @@ class TelaConcat:
                           "其他文件：%s"
                           % (os.path.basename(final), info, int(info) / fps, fps,
                              a_n, mid.shape[0], mid.shape[0] / 24.0,
-                             total, n_guide, others))
+                             total, n_guide, others) + fps_hint)
             else:
                 report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 中间段新内容 %d 帧（%.2f 秒）+ B %d 帧\n"
@@ -316,7 +321,7 @@ class TelaConcat:
                           "其他文件：%s"
                           % (os.path.basename(final), info, int(info) / fps, fps,
                              a_n, mid.shape[0], mid.shape[0] / 24.0, b_n,
-                             total, n_guide, others))
+                             total, n_guide, others) + fps_hint)
             ui = {"images": [{"filename": os.path.basename(final),
                               "subfolder": sub, "type": "output"}],
                   "animated": (True,)}
