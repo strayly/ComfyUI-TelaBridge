@@ -145,7 +145,7 @@ class TelaActorPack:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("Persona Pack", "报告")
     FUNCTION = "run"
-    CATEGORY = "MiniMax H3"
+    CATEGORY = "MiniMax H3 / TelaBridge"
 
     def run(self, 角色="", 启用=True):
         if not 启用:

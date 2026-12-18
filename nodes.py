@@ -142,7 +142,7 @@ class TelaBridgePins:
     RETURN_TYPES = ("MIE_TELA_REF2VA_FRAME_PINS", "TELABRIDGE", "IMAGE", "IMAGE", "STRING")
     RETURN_NAMES = ("frame_pins", "桥接包", "首帧", "尾帧", "报告")
     FUNCTION = "run"
-    CATEGORY = "MiniMax H3"
+    CATEGORY = "MiniMax H3 / TelaBridge"
 
     def run(self, 段参数包, 每边钉帧数=5, **kw):
         seg = 段参数包 or {}

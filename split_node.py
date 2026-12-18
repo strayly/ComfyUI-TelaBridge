@@ -97,7 +97,7 @@ class TelaBridgeSplit:
     RETURN_TYPES = ("TELASPLIT", "STRING")
     RETURN_NAMES = ("分割包", "报告")
     FUNCTION = "run"
-    CATEGORY = "MiniMax H3"
+    CATEGORY = "MiniMax H3 / TelaBridge"
 
     def run(self, 段参数包, 长视频, 中间段起点秒=6.0, 输出文件夹="_split", 只演练=False):
         seg = 段参数包 or {}
@@ -172,7 +172,7 @@ class TelaSaveVideo:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("视频路径", "报告")
     FUNCTION = "run"
-    CATEGORY = "MiniMax H3"
+    CATEGORY = "MiniMax H3 / TelaBridge"
     OUTPUT_NODE = True
 
     def run(self, images, 输出文件夹="h3bridge", 文件名="", audio=None):
