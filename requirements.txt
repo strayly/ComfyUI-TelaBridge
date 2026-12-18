@@ -1,0 +1,9 @@
+# ComfyUI 里通常已经带齐，这文件只是提醒别漏
+numpy
+Pillow
+torch
+
+# 不在 pip 里的两件事：
+#   1) ffmpeg / ffprobe 放进 PATH
+#   2) https://github.com/MieMieeeee/ComfyUI-Mie-Tela
+#      提供 Ref2VASampler / Frame Pins，TelaBridge 的钉帧从这里进采样器

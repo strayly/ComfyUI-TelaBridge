@@ -1,0 +1,563 @@
+{
+  "last_node_id": 7,
+  "last_link_id": 10,
+  "nodes": [
+    {
+      "id": 0,
+      "type": "TelaSegSize",
+      "pos": [
+        40,
+        420
+      ],
+      "size": [
+        450,
+        320
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "宽度",
+          "type": "INT",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "高度",
+          "type": "INT",
+          "links": [
+            2
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "中间段帧数",
+          "type": "INT",
+          "links": [
+            3
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "段参数包",
+          "type": "TELASEG",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "说明",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaSegSize"
+      },
+      "widgets_values": [
+        "9:16 竖屏",
+        0.52,
+        12.0,
+        1
+      ],
+      "title": "① 段参数：横竖屏 + 百万像素 + 总时长秒（分窗时秒数就是成片长度）"
+    },
+    {
+      "id": 1,
+      "type": "MieTelaH3Models",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        440,
+        260
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "lora_stack",
+          "type": "MIE_TELA_LORA_STACK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MIE_TELA_MODEL",
+          "links": [
+            5
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MieTelaH3Models"
+      },
+      "widgets_values": [
+        "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_video_vae_int8_convrot.safetensors",
+        "minimax_h3_audio_vae_fp32.safetensors"
+      ],
+      "title": "② Tela 引擎模型（ref2va）"
+    },
+    {
+      "id": 2,
+      "type": "EmptyMiniMaxH3LatentAV",
+      "pos": [
+        520,
+        60
+      ],
+      "size": [
+        340,
+        130
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 1
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 2
+        },
+        {
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length"
+          },
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyMiniMaxH3LatentAV"
+      },
+      "widgets_values": [
+        1344,
+        768,
+        124
+      ],
+      "title": "③ 空 latent（宽高帧数自动接）"
+    },
+    {
+      "id": 3,
+      "type": "MieTelaWindowSettings",
+      "pos": [
+        520,
+        400
+      ],
+      "size": [
+        450,
+        300
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "options",
+          "type": "MIE_TELA_OPTIONS",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "options",
+          "type": "MIE_TELA_OPTIONS",
+          "links": [
+            7
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MieTelaWindowSettings"
+      },
+      "widgets_values": [
+        false,
+        "auto",
+        124,
+        40,
+        0,
+        0,
+        "local"
+      ],
+      "title": "④ 分窗：窗口帧数 + 重叠帧数（0 = 让引擎自己定）"
+    },
+    {
+      "id": 4,
+      "type": "MieTelaRef2VAReferences",
+      "pos": [
+        520,
+        760
+      ],
+      "size": [
+        420,
+        200
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "reference_images",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "name": "reference_video",
+          "type": "VIDEO,IMAGE",
+          "link": null
+        },
+        {
+          "name": "reference_audio",
+          "type": "AUDIO",
+          "link": null
+        },
+        {
+          "name": "additional_reference_audio",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "name": "source_audio",
+          "type": "AUDIO",
+          "link": null
+        },
+        {
+          "name": "lock_first_frame",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "lock_last_frame",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "frame_pins",
+          "type": "MIE_TELA_REF2VA_FRAME_PINS",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "references",
+          "type": "MIE_TELA_REF2VA_REFERENCES",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MieTelaRef2VAReferences"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "⑤ 参考集：要锁角色就填 persona_pack（可先用 TelaActorPack 合并）"
+    },
+    {
+      "id": 7,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        520,
+        1080
+      ],
+      "size": [
+        470,
+        320
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "Seaside stone promenade at dusk, flat overcast sky, pale stone railing along the right side, dark bicycle with a front basket. Camera follows from behind at eye level, slight handheld sway, one continuous take, no cuts, no camera moves other than the follow.\n0.0-3.0s: the young woman in a white blouse and denim shorts pedals slowly forward, shoulders relaxed, both hands on the handlebar.\n3.0-6.0s: she keeps a steady cadence, the crank turns evenly, the sea horizon slides past on the right.\n6.0-9.0s: the promenade curves gently, she leans slightly into the curve and keeps the same pace.\n9.0-12.0s: the railing opens to a wider stretch of sea, she keeps pedaling without changing pace.\nSame woman, same outfit, same bicycle, same lighting throughout. Nothing else enters the frame. Natural ambient sound: sea waves, distant gull cries, tyres rolling on stone, bicycle chain clicks."
+      ],
+      "title": "⑥ 提示词（文本框）"
+    },
+    {
+      "id": 5,
+      "type": "MieTelaRef2VASamplerV2",
+      "pos": [
+        1010,
+        60
+      ],
+      "size": [
+        470,
+        560
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MIE_TELA_MODEL",
+          "link": 5
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": 4
+        },
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 6
+        },
+        {
+          "name": "references",
+          "type": "MIE_TELA_REF2VA_REFERENCES",
+          "link": 8
+        },
+        {
+          "name": "options",
+          "type": "MIE_TELA_OPTIONS",
+          "link": 7
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": null
+        },
+        {
+          "name": "sampler_override",
+          "type": "SAMPLER",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video_latent",
+          "type": "LATENT",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            10
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            9
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "AV Latent",
+          "type": "LATENT",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "MieTelaRef2VASamplerV2"
+      },
+      "widgets_values": [
+        "empty latent",
+        20261218,
+        6,
+        "pika_6",
+        "default",
+        1.0,
+        12.0,
+        3.0
+      ],
+      "title": "⑦ 采样：分窗由 ④ 控制，这里只管步数和采样器"
+    },
+    {
+      "id": 6,
+      "type": "TelaSaveVideo",
+      "pos": [
+        1560,
+        60
+      ],
+      "size": [
+        440,
+        300
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "视频路径",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "报告",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaSaveVideo"
+      },
+      "widgets_values": [
+        "telabridge",
+        ""
+      ],
+      "title": "⑧ 存盘 + 播放：跑完直接在这里看成片"
+    }
+  ],
+  "links": [
+    [
+      1,
+      0,
+      0,
+      2,
+      0,
+      "INT"
+    ],
+    [
+      2,
+      0,
+      1,
+      2,
+      1,
+      "INT"
+    ],
+    [
+      3,
+      0,
+      2,
+      2,
+      2,
+      "INT"
+    ],
+    [
+      4,
+      7,
+      0,
+      5,
+      1,
+      "STRING"
+    ],
+    [
+      5,
+      1,
+      0,
+      5,
+      0,
+      "MIE_TELA_MODEL"
+    ],
+    [
+      6,
+      2,
+      0,
+      5,
+      2,
+      "LATENT"
+    ],
+    [
+      7,
+      3,
+      0,
+      5,
+      4,
+      "MIE_TELA_OPTIONS"
+    ],
+    [
+      8,
+      4,
+      0,
+      5,
+      3,
+      "MIE_TELA_REF2VA_REFERENCES"
+    ],
+    [
+      9,
+      5,
+      2,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      10,
+      5,
+      1,
+      6,
+      1,
+      "AUDIO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.65,
+      "offset": [
+        40,
+        40
+      ]
+    }
+  },
+  "version": 0.4
+}

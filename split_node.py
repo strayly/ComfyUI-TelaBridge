@@ -1,0 +1,240 @@
+"""TelaBridge：段参数 / 拼接 / 长视频按秒切 / 存片播放。
+
+全部自带，不依赖 ComfyUI-H3Bridge（原生 H3 那一套留在那边）。
+对外是独立的节点、独立的类型名 TELASEG / TELABRIDGE / TELASPLIT。
+"""
+import os
+import subprocess
+import tempfile
+import time
+import wave
+
+import numpy as np
+
+import folder_paths
+
+from .nodes import FFMPEG, FFPROBE, _run, probe_video, video_path
+
+
+def _video_out(path):
+    from comfy_api.input_impl import VideoFromFile
+    return VideoFromFile(path)
+
+
+# ---------------------------------------------------------------- 段参数 / 拼接
+
+from .base_nodes import TelaConcat, TelaSegSize
+
+_SEG = {"TelaSegSize": TelaSegSize, "TelaConcat": TelaConcat}
+_SEG_NAMES = {
+    "TelaSegSize": "Tela 段参数（横竖屏 + 百万像素 + 秒数 → 宽高帧数）",
+    "TelaConcat": "Tela 桥接·拼接成片（A + 中间段 + B / 只有 A 时延长）",
+}
+
+
+# ---------------------------------------------------------------- 长视频按秒切
+
+
+def _has_audio(path):
+    out = _run([FFPROBE, "-v", "error", "-select_streams", "a",
+                "-show_entries", "stream=index", "-of", "csv=p=0", path]).decode().strip()
+    return bool(out)
+
+
+def cut_frames(src, dst, f0, f1, audio):
+    """按帧号切 [f0, f1)，视频音频都对齐。"""
+    fps = 24.0
+    t0, t1 = f0 / fps, f1 / fps
+    if audio:
+        fc = ("[0:v]trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS[v];"
+              "[0:a]atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS[a]" % (f0, f1, t0, t1))
+        maps = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+    else:
+        fc = "[0:v]trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS[v]" % (f0, f1)
+        maps = ["-map", "[v]", "-an"]
+    _run([FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps,
+          "-r", "24", "-fps_mode", "cfr", "-c:v", "libx264", "-crf", "16",
+          "-preset", "veryfast", "-movflags", "+faststart", dst])
+    return dst
+
+
+def _write_wav(path, waveform, sample_rate):
+    wav = waveform
+    if wav.dim() == 3:
+        wav = wav[0]
+    if wav.dim() == 1:
+        wav = wav.unsqueeze(0)
+    wav = wav.detach().cpu().float().clamp(-1, 1).numpy()
+    ch, n = wav.shape
+    pcm = (wav.T * 32767.0).astype(np.int16)
+    with wave.open(path, "wb") as f:
+        f.setnchannels(ch)
+        f.setsampwidth(2)
+        f.setframerate(int(sample_rate))
+        f.writeframes(pcm.tobytes())
+
+
+class TelaBridgeSplit:
+    """长视频 → 前段 / 后段（中间按秒挖掉一块留给生成）。"""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "段参数包": ("H3SEG,TELASEG", {"tooltip": "接「段参数」，空洞长度就是它上面的中间段有效时长秒"}),
+                "长视频": ("VIDEO", {"tooltip": "接 LoadVideo 选完整那条片子，A 从 0 秒起，B 到结尾"}),
+                "中间段起点秒": ("FLOAT", {"default": 6.0, "min": 0.0, "max": 600.0, "step": 0.1,
+                                     "tooltip": "中间段（要被重新生成的那块）从第几秒开始"}),
+            },
+            "optional": {
+                "输出文件夹": ("STRING", {"default": "_split",
+                                    "tooltip": "ComfyUI/output 下的子目录，切出来的 A/B 放这里"}),
+                "只演练": ("BOOLEAN", {"default": False,
+                                   "tooltip": "只报帧号不切文件，先确认切点对不对"}),
+            },
+        }
+
+    RETURN_TYPES = ("TELASPLIT", "STRING")
+    RETURN_NAMES = ("分割包", "报告")
+    FUNCTION = "run"
+    CATEGORY = "MiniMax H3"
+
+    def run(self, 段参数包, 长视频, 中间段起点秒=6.0, 输出文件夹="_split", 只演练=False):
+        seg = 段参数包 or {}
+        if "total" not in seg:
+            raise RuntimeError("段参数包是空的，把「段参数」的段参数包接进来。")
+        src = video_path(长视频, "长视频")
+        if not src or not os.path.isfile(src):
+            raise RuntimeError("长视频没接上，用 LoadVideo 选一条片子。")
+
+        n, sw, sh = probe_video(src)
+        total = int(seg["total"])
+        cut0 = int(round(float(中间段起点秒) * 24.0))
+        cut1 = cut0 + total
+        if cut0 < 1:
+            raise RuntimeError("中间段起点 %.2f 秒太靠前，前段至少留 1 帧（≥0.05 秒）。" % float(中间段起点秒))
+        if cut1 >= n:
+            raise RuntimeError(
+                "切点越界：长视频 %d 帧（%.2f 秒），中间段从 %.2f 秒起、需要 %d 帧（%.2f 秒），"
+                "后段就没了。把起点往前挪，或把「段参数」的时长调短。"
+                % (n, n / 24.0, float(中间段起点秒), total, total / 24.0))
+
+        a_frames, b_frames = cut0, n - cut1
+        head = (
+            "源：%s  %d 帧（%.2f 秒）%d×%d\n"
+            "前段 A：帧 0..%d（%d 帧，%.2f 秒）\n"
+            "空洞  ：帧 %d..%d（%d 帧，%.2f 秒）← 这段交给 Tela 生成\n"
+            "后段 B：帧 %d..%d（%d 帧，%.2f 秒）\n"
+            % (os.path.basename(src), n, n / 24.0, sw, sh,
+               cut0 - 1, a_frames, a_frames / 24.0,
+               cut0, cut1 - 1, total, total / 24.0,
+               cut1, n - 1, b_frames, b_frames / 24.0)
+        )
+        if 只演练:
+            return ({"a_path": "", "b_path": "", "report": head + "（只演练，没有切文件）"},
+                    head + "（只演练，没有切文件）")
+
+        sub = (输出文件夹 or "_split").strip().strip("/\\") or "_split"
+        out_root = os.path.join(folder_paths.get_output_directory(), sub)
+        os.makedirs(out_root, exist_ok=True)
+        base = os.path.splitext(os.path.basename(src))[0]
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        a_dst = os.path.join(out_root, "%s_A_%s.mp4" % (base, stamp))
+        b_dst = os.path.join(out_root, "%s_B_%s.mp4" % (base, stamp))
+        audio = _has_audio(src)
+        cut_frames(src, a_dst, 0, cut0, audio)
+        cut_frames(src, b_dst, cut1, n, audio)
+
+        report = head + "A → %s\nB → %s\n音频：%s" % (
+            os.path.basename(a_dst), os.path.basename(b_dst), "保留" if audio else "源无音轨")
+        print("[TelaBridgeSplit]\n" + report)
+        return ({"a_path": a_dst, "b_path": b_dst, "report": report}, report)
+
+
+class TelaSaveVideo:
+    """IMAGE(+AUDIO) → mp4，存进 output，节点上直接播。"""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "images": ("IMAGE",),
+                "输出文件夹": ("STRING", {"default": "h3bridge",
+                                    "tooltip": "ComfyUI/output 下的子目录名"}),
+                "文件名": ("STRING", {"default": "",
+                                  "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳"}),
+            },
+            "optional": {
+                "audio": ("AUDIO",),
+            },
+        }
+
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("视频路径", "报告")
+    FUNCTION = "run"
+    CATEGORY = "MiniMax H3"
+    OUTPUT_NODE = True
+
+    def run(self, images, 输出文件夹="h3bridge", 文件名="", audio=None):
+        n = int(images.shape[0])
+        H, W = int(images.shape[1]), int(images.shape[2])
+        sub = (输出文件夹 or "h3bridge").strip().strip("/\\") or "h3bridge"
+        base = (文件名 or "").strip().strip("/\\")
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        name = ("%s_%s" % (base, stamp)) if base else ("video_%s" % stamp)
+        out_root = os.path.join(folder_paths.get_output_directory(), sub)
+        os.makedirs(out_root, exist_ok=True)
+        dst = os.path.join(out_root, name + ".mp4")
+
+        tmp = tempfile.mkdtemp(prefix="_telasave_", dir=out_root)
+        wav = None
+        try:
+            if audio is not None:
+                wav = os.path.join(tmp, "a.wav")
+                _write_wav(wav, audio["waveform"], audio["sample_rate"])
+
+            cmd = [FFMPEG, "-y", "-v", "error",
+                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H),
+                   "-r", "24", "-i", "-"]
+            if wav:
+                cmd += ["-i", wav]
+            cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "medium",
+                    "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+            cmd += (["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-shortest"] if wav else ["-an"])
+            cmd += [dst]
+
+            p = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                for i in range(n):
+                    arr = images[i].detach().cpu().numpy()
+                    buf = (arr * 255.0).round().clip(0, 255).astype(np.uint8).tobytes()
+                    p.stdin.write(buf)
+                p.stdin.close()
+            except BrokenPipeError:
+                pass
+            err = p.stderr.read().decode("utf-8", "replace")
+            if p.wait() != 0:
+                raise RuntimeError("编码失败：\n%s" % err[-1200:])
+        finally:
+            import shutil as _sh
+            _sh.rmtree(tmp, ignore_errors=True)
+
+        report = "%s  %d 帧（%.2f 秒）%d×%d%s" % (
+            os.path.basename(dst), n, n / 24.0, W, H, "，含音轨" if wav else "，无音轨")
+        print("[TelaSaveVideo] " + report)
+        ui = {"images": [{"filename": os.path.basename(dst), "subfolder": sub, "type": "output"}],
+              "animated": (True,)}
+        return {"ui": ui, "result": (dst, report)}
+
+
+NODE_CLASS_MAPPINGS = {
+    "TelaBridgeSplit": TelaBridgeSplit,
+    "TelaSaveVideo": TelaSaveVideo,
+    **_SEG,
+}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "TelaBridgeSplit": "Tela 桥接·长视频按秒切（空洞前后 → A/B）",
+    "TelaSaveVideo": "Tela 桥接·存视频并播放",
+    **_SEG_NAMES,
+}
