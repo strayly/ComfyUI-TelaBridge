@@ -152,7 +152,7 @@ Frames sampled across window boundaries in the long-take run. Frames 5 and 6 gro
 - **`persona_pack` cannot be wired.** That input is a socketless widget in Mie-Tela; copy the path from `TelaActorPack`'s output by hand.
 - **Frame Pins and First/Last Frame are mutually exclusive.** Mie-Tela's `validate_frame_pins` rejects pinning a frame that is already locked.
 - **Length snaps to 17k+5.** "4.0 s" is really 107 frames (4.46 s), not 96.
-- **Sources are normalized to 24 fps; output fps is yours to pick.** The generated segment always runs on a 24 fps internal timeline, so any 25/30 fps source is first copied to 24 fps (`output/_norm24/`, original untouched, converted once per file). The final cut follows the source rate by default, or you can force 24/30/60 via "Output fps" on the segment node. Measured on one 30 fps / 321-frame / 10.70 s clip: following the source gives 309 frames / 10.30 s / 30 fps, forcing 24 gives 247 frames / 10.29 s / 24 fps — same duration, no slowdown.
+- **A/B segments follow the output fps automatically.** The generated segment always runs on a 24 fps internal timeline; A and B are resampled at cut time — set 24 while the source is 30 fps and it converts; set 30 while the source is already 30 and it cuts as-is with no conversion. Output fps 0 means follow the source. Measured on one 30 fps / 321-frame / 10.70 s clip: following the source gives 308 frames / 10.27 s / 30 fps, forcing 24 gives 247 frames / 10.29 s / 24 fps — same duration, no slowdown.
 
 ## License
 

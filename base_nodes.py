@@ -252,12 +252,17 @@ class TelaConcat:
 
             demo = ""
             if want_demo:
-                spans24 = ([(0, a_n - 1, "A"), (a_n, a_n + mid.shape[0] - 1, "MID")] if extend
-                           else [(0, a_n - 1, "A"), (a_n, a_n + mid.shape[0] - 1, "MID"),
-                                 (a_n + mid.shape[0], a_n + mid.shape[0] + b_n - 1, "B")])
-                # 标注按帧号画，成片帧率不是 24 时帧号要换算
-                spans = [(int(round(n0 * fps / 24.0)), int(round(n1 * fps / 24.0)), lb)
-                         for n0, n1, lb in spans24]
+                a_fps = float(pkg.get("a_fps") or 24.0) or 24.0
+                b_fps = float(pkg.get("b_fps") or 24.0) or 24.0
+                a_sec = a_n / a_fps
+                mid_sec = mid.shape[0] / 24.0
+                b_sec = b_n / b_fps if b_n else 0.0
+                # 标注按帧号画，成片帧率不是 24 时用秒换算
+                span24 = [(0.0, a_sec, "A"), (a_sec, a_sec + mid_sec, "MID")]
+                if not extend:
+                    span24.append((a_sec + mid_sec, a_sec + mid_sec + b_sec, "B"))
+                spans = [(int(round(s0 * fps)), max(int(round(s1 * fps)) - 1, int(round(s0 * fps)) + 1), lb)
+                         for s0, s1, lb in span24]
                 font = "C\\:/Windows/Fonts/arialbd.ttf"
                 if not os.path.isfile("C:/Windows/Fonts/arialbd.ttf"):
                     font = "C\\:/Windows/Fonts/arial.ttf"

@@ -41,20 +41,21 @@ def _has_audio(path):
     return bool(out)
 
 
-def cut_frames(src, dst, f0, f1, audio):
-    """按帧号切 [f0, f1)，视频音频都对齐。"""
-    fps = 24.0
-    t0, t1 = f0 / fps, f1 / fps
+def cut_frames(src, dst, t0, t1, audio, fps):
+    """按秒切 [t0, t1)，顺手重采样到 fps（fps 与源一致时等于原样切）。"""
+    keep = max(0.0, t1 - t0)
+    vf = "trim=start=%.6f:end=%.6f,setpts=PTS-STARTPTS,fps=%g" % (t0, t1, float(fps))
     if audio:
-        fc = ("[0:v]trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS[v];"
-              "[0:a]atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS[a]" % (f0, f1, t0, t1))
+        fc = ("[0:v]%s[v];"
+              "[0:a]atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS[a]" % (vf, t0, t1))
         maps = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "192k", "-ac", "2"]
     else:
-        fc = "[0:v]trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS[v]" % (f0, f1)
+        fc = "[0:v]%s[v]" % vf
         maps = ["-map", "[v]", "-an"]
     _run([FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps,
-          "-r", "24", "-fps_mode", "cfr", "-c:v", "libx264", "-crf", "16",
-          "-preset", "veryfast", "-movflags", "+faststart", dst])
+          "-r", "%.6f" % float(fps), "-fps_mode", "cfr",
+          "-c:v", "libx264", "-crf", "16",
+          "-preset", "veryfast", "-movflags", "+faststart", "-t", "%.6f" % keep, dst])
     return dst
 
 
@@ -107,38 +108,43 @@ class TelaBridgeSplit:
         if not src or not os.path.isfile(src):
             raise RuntimeError("长视频没接上，用 LoadVideo 选一条片子。")
 
-        # 整条链路按 24fps 算帧号和时长，源是 25/30fps 先归一，切点才落在对的秒上
+        # 切点按「秒」算，不依赖源帧率；A/B 顺手重采样到成片帧率
         src_fps = probe_fps(src)
-        out_fps_cfg = int(seg.get("out_fps", 0) or 0)
-        fps_note = ""
-        if abs(src_fps - 24.0) >= 0.05:
-            src = ensure_24fps(src, "长视频 ")
-            fps_note = "源 %.2ffps → 已转 24fps 再切\n" % src_fps
-        fps_note += ("成片帧率：%d（段参数手填）\n" % out_fps_cfg if out_fps_cfg > 0
-                     else "成片帧率：跟源 %.0ffps\n" % src_fps)
-
         n, sw, sh = probe_video(src)
+        dur = n / src_fps if src_fps > 0 else 0.0
         total = int(seg["total"])
-        cut0 = int(round(float(中间段起点秒) * 24.0))
-        cut1 = cut0 + total
-        if cut0 < 1:
-            raise RuntimeError("中间段起点 %.2f 秒太靠前，前段至少留 1 帧（≥0.05 秒）。" % float(中间段起点秒))
-        if cut1 >= n:
-            raise RuntimeError(
-                "切点越界：长视频 %d 帧（%.2f 秒），中间段从 %.2f 秒起、需要 %d 帧（%.2f 秒），"
-                "后段就没了。把起点往前挪，或把「段参数」的时长调短。"
-                % (n, n / 24.0, float(中间段起点秒), total, total / 24.0))
+        out_fps_cfg = int(seg.get("out_fps", 0) or 0)
+        target_fps = float(out_fps_cfg) if out_fps_cfg > 0 else float(src_fps)
+        target_fps = max(1.0, min(120.0, target_fps))
+        if out_fps_cfg > 0 and abs(target_fps - src_fps) >= 0.05:
+            fps_note = "源 %.2ffps → A/B 自动转 %g fps 再切\n" % (src_fps, target_fps)
+        elif out_fps_cfg > 0:
+            fps_note = "源 %.2ffps = 手填 %g fps，A/B 原样切不转码\n" % (src_fps, target_fps)
+        else:
+            fps_note = "成片帧率跟源 %.2ffps，A/B 原样切\n" % (src_fps,)
 
-        a_frames, b_frames = cut0, n - cut1
+        t0 = max(0.0, float(中间段起点秒))
+        seg_sec = total / 24.0
+        t1 = t0 + seg_sec
+        if t0 * target_fps < 1:
+            raise RuntimeError("中间段起点 %.2f 秒太靠前，前段至少留 1 帧。" % t0)
+        if t1 >= dur:
+            raise RuntimeError(
+                "切点越界：长视频 %d 帧（%.2f 秒，%.2ffps），中间段从 %.2f 秒起、占 %.2f 秒（%d 帧 @24fps），"
+                "后段就没了。把起点往前挪，或把「段参数」的时长调短。"
+                % (n, dur, src_fps, t0, seg_sec, total))
+
+        a_frames = int(round(t0 * target_fps))
+        b_frames = int(round((dur - t1) * target_fps))
         head = fps_note + (
-            "源：%s  %d 帧（%.2f 秒）%d×%d\n"
-            "前段 A：帧 0..%d（%d 帧，%.2f 秒）\n"
-            "空洞  ：帧 %d..%d（%d 帧，%.2f 秒）← 这段交给 Tela 生成\n"
-            "后段 B：帧 %d..%d（%d 帧，%.2f 秒）\n"
-            % (os.path.basename(src), n, n / 24.0, sw, sh,
-               cut0 - 1, a_frames, a_frames / 24.0,
-               cut0, cut1 - 1, total, total / 24.0,
-               cut1, n - 1, b_frames, b_frames / 24.0)
+            "源：%s  %d 帧（%.2f 秒，%.2ffps）%d×%d\n"
+            "前段 A：0 – %.2f 秒（%d 帧 @%g）\n"
+            "空洞  ：%.2f – %.2f 秒（%d 帧 @24fps = %.2f 秒）← 这段交给 Tela 生成\n"
+            "后段 B：%.2f – %.2f 秒（%d 帧 @%g）\n"
+            % (os.path.basename(src), n, dur, src_fps, sw, sh,
+               t0, a_frames, target_fps,
+               t0, t1, total, seg_sec,
+               t1, dur, b_frames, target_fps)
         )
         if 只演练:
             return ({"a_path": "", "b_path": "", "src_fps": src_fps,
@@ -154,8 +160,8 @@ class TelaBridgeSplit:
         a_dst = os.path.join(out_root, "%s_A_%s.mp4" % (base, stamp))
         b_dst = os.path.join(out_root, "%s_B_%s.mp4" % (base, stamp))
         audio = _has_audio(src)
-        cut_frames(src, a_dst, 0, cut0, audio)
-        cut_frames(src, b_dst, cut1, n, audio)
+        cut_frames(src, a_dst, 0.0, t0, audio, target_fps)
+        cut_frames(src, b_dst, t1, dur, audio, target_fps)
 
         report = head + "A → %s\nB → %s\n音频：%s" % (
             os.path.basename(a_dst), os.path.basename(b_dst), "保留" if audio else "源无音轨")

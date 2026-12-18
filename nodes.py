@@ -201,13 +201,9 @@ class TelaBridgePins:
         if not a_path:
             raise RuntimeError("前段视频没接：要么接「分割包」，要么用 LoadVideo 选前段视频。")
 
-        # 钉帧和生成段都按 24fps 算，源是 25/30fps 就先归一，否则 A/B 段会被拉慢
+        # A/B 已经是成片帧率（Split 切的时候顺手转了）；独立接的两段视频原样用，拼接时再统一
         a_fps = probe_fps(a_path)
-        if b_path:
-            b_fps = probe_fps(b_path)
-        a_path = ensure_24fps(a_path, "A ")
-        if b_path:
-            b_path = ensure_24fps(b_path, "B ")
+        b_fps = probe_fps(b_path) if b_path else 0.0
 
         # 成片帧率：段参数里填了就用手填的，=0 就跟源视频
         out_fps = int(seg.get("out_fps", 0) or 0)
@@ -284,6 +280,7 @@ class TelaBridgePins:
                "n_guide": n, "b_start": b_start, "a_total": a_n,
                "total": total, "mode": "extend" if extend else "bridge",
                "fps": fps, "src_fps": src_fps, "out_fps": out_fps,
+               "a_fps": a_fps, "b_fps": b_fps,
                "report": report}
 
         return (pins, pkg, first_img, last_img, report)
