@@ -54,6 +54,15 @@
             "name": "首尾引导帧数"
           },
           "link": null
+        },
+        {
+          "localized_name": "成片帧率",
+          "name": "成片帧率",
+          "type": "INT",
+          "widget": {
+            "name": "成片帧率"
+          },
+          "link": null
         }
       ],
       "outputs": [
@@ -110,7 +119,8 @@
         "9:16 竖屏",
         0.52,
         4,
-        5
+        5,
+        0
       ],
       "widgets_values_named": {
         "横竖屏": "9:16 竖屏",

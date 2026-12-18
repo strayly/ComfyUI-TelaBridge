@@ -90,6 +90,9 @@ class TelaSegSize:
                                         "tooltip": "中间段成片里实际占几秒。生成帧数 = 秒×24 + 头尾各 n 帧"}),
                 "首尾引导帧数": ("INT", {"default": 5, "min": 1, "max": 40, "step": 1,
                                    "tooltip": "每边钉几帧的默认值。1 = 走首尾帧锁，≥2 = 多帧钉"}),
+                "成片帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
+                                  "tooltip": "0 = 跟源视频（源 30fps 就出 30fps）；填 24/25/30/48/60 = 强制。"
+                                             "生成段的内部时间轴永远是 24fps，这里只管最后那条成片。"}),
             },
         }
 
@@ -98,7 +101,7 @@ class TelaSegSize:
     FUNCTION = "calc"
     CATEGORY = "MiniMax H3 / TelaBridge"
 
-    def calc(self, 横竖屏, 百万像素, 中间段有效时长秒, 首尾引导帧数):
+    def calc(self, 横竖屏, 百万像素, 中间段有效时长秒, 首尾引导帧数, 成片帧率=0):
         w, h = calc_size(横竖屏, 百万像素)
         n_guide = snap_guide(首尾引导帧数)
         sec = max(0.2, float(中间段有效时长秒))
@@ -106,10 +109,12 @@ class TelaSegSize:
         if total < 2 * n_guide + 1:
             total = snap_len(2 * n_guide + 18)
         total = min(total, 3600)
-        note = ("%d×%d（%.2f 百万像素）｜生成 %d 帧 = %.2f 秒｜头 %d + 新内容 %d（%.2f 秒）+ 尾 %d"
+        out_fps = int(成片帧率 or 0)
+        fps_note = "跟源" if out_fps <= 0 else "%dfps" % out_fps
+        note = ("%d×%d（%.2f 百万像素）｜生成 %d 帧 = %.2f 秒｜头 %d + 新内容 %d（%.2f 秒）+ 尾 %d｜成片 %s"
                 % (w, h, (w * h) / 1e6, total, total / 24.0, n_guide,
-                   total - 2 * n_guide, (total - 2 * n_guide) / 24.0, n_guide))
-        seg = {"total": total, "n_guide": n_guide, "sec": sec, "w": w, "h": h}
+                   total - 2 * n_guide, (total - 2 * n_guide) / 24.0, n_guide, fps_note))
+        seg = {"total": total, "n_guide": n_guide, "sec": sec, "w": w, "h": h, "out_fps": out_fps}
         return (w, h, total, seg, note)
 
 
@@ -164,6 +169,9 @@ class TelaConcat:
         want_demo = bool(kw.get("生成分段演示", True))
 
         total = images.shape[0]
+        # 成片帧率：段参数里「成片帧率」>0 就用它，=0 就跟源视频（Split 探到的 src_fps）
+        fps = float(pkg.get("fps") or 24.0)
+        fps = max(1.0, min(120.0, fps))
         head = n_guide
         tail = 0 if extend else n_guide
         if total - head - tail < 1:
@@ -200,8 +208,8 @@ class TelaConcat:
                         cmd += ["-ss", "%.5f" % skip_sec, "-t", "%.5f" % keep_sec, "-i", wav_path]
                     else:
                         cmd += ["-t", "%.5f" % keep_sec, "-i", wav_path]
-                cmd += ["-vf", "scale=%d:%d,setsar=1,format=yuv420p" % (W, H), "-r", "24",
-                        "-fps_mode", "cfr"]
+                cmd += ["-vf", "scale=%d:%d,setsar=1,format=yuv420p" % (W, H),
+                        "-r", "%.6f" % fps, "-fps_mode", "cfr"]
                 cmd += (["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-shortest"] if wav_path else ["-an"])
                 cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "medium", dst]
                 _run(cmd)
@@ -213,7 +221,7 @@ class TelaConcat:
                 _run([FFMPEG, "-y", "-v", "error", "-i", src,
                       "-vf", "scale=%d:%d:force_original_aspect_ratio=decrease,"
                              "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p" % (W, H, W, H),
-                      "-r", "24", "-fps_mode", "cfr",
+                      "-r", "%.6f" % fps, "-fps_mode", "cfr",
                       "-c:v", "libx264", "-crf", "16",
                       "-c:a", "aac", "-b:a", "192k", "-ac", "2",
                       dst])
@@ -244,11 +252,12 @@ class TelaConcat:
 
             demo = ""
             if want_demo:
-                if extend:
-                    spans = [(0, a_n - 1, "A"), (a_n, a_n + mid.shape[0] - 1, "MID")]
-                else:
-                    spans = [(0, a_n - 1, "A"), (a_n, a_n + mid.shape[0] - 1, "MID"),
-                             (a_n + mid.shape[0], a_n + mid.shape[0] + b_n - 1, "B")]
+                spans24 = ([(0, a_n - 1, "A"), (a_n, a_n + mid.shape[0] - 1, "MID")] if extend
+                           else [(0, a_n - 1, "A"), (a_n, a_n + mid.shape[0] - 1, "MID"),
+                                 (a_n + mid.shape[0], a_n + mid.shape[0] + b_n - 1, "B")])
+                # 标注按帧号画，成片帧率不是 24 时帧号要换算
+                spans = [(int(round(n0 * fps / 24.0)), int(round(n1 * fps / 24.0)), lb)
+                         for n0, n1, lb in spans24]
                 font = "C\\:/Windows/Fonts/arialbd.ttf"
                 if not os.path.isfile("C:/Windows/Fonts/arialbd.ttf"):
                     font = "C\\:/Windows/Fonts/arial.ttf"
@@ -267,19 +276,19 @@ class TelaConcat:
             others = " / ".join(x for x in (os.path.basename(mid_raw_out) if mid_raw_out else "",
                                             os.path.basename(demo) if demo else "") if x) or "无"
             if extend:
-                report = ("成片 %s  %s 帧（%.2f 秒）\n"
+                report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 延长内容 %d 帧（%.2f 秒），尾部不锁\n"
                           "中间段生成 %d 帧，掐掉开头 %d 帧\n"
                           "其他文件：%s"
-                          % (os.path.basename(final), info, int(info) / 24.0,
+                          % (os.path.basename(final), info, int(info) / fps, fps,
                              a_n, mid.shape[0], mid.shape[0] / 24.0,
                              total, n_guide, others))
             else:
-                report = ("成片 %s  %s 帧（%.2f 秒）\n"
+                report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 中间段新内容 %d 帧（%.2f 秒）+ B %d 帧\n"
                           "中间段生成 %d 帧，掐掉头尾各 %d 帧\n"
                           "其他文件：%s"
-                          % (os.path.basename(final), info, int(info) / 24.0,
+                          % (os.path.basename(final), info, int(info) / fps, fps,
                              a_n, mid.shape[0], mid.shape[0] / 24.0, b_n,
                              total, n_guide, others))
             ui = {"images": [{"filename": os.path.basename(final),

@@ -115,6 +115,8 @@ Drop your clips into `ComfyUI/input/` and they show up in the `LoadVideo` dropdo
 | B frame offset | 0 | Where B's tail starts. Rarely touched |
 | Hole start second | 6.0 | Long-clip mode: where the hole begins |
 | Dry run | false | Report frame indices without cutting files |
+| Output fps | 0 | 0 = follow the source clip (30 fps in → 30 fps out). 24/25/30/48/60 to force it. The generated segment always runs on a 24 fps internal timeline; this only affects the final cut |
+| fps (TelaSaveVideo) | 0 | For the windowed long-form mode. 0 = 24 fps, 30/60 = write at that rate |
 
 ### 5 pins vs 1 pin
 
@@ -150,7 +152,7 @@ Frames sampled across window boundaries in the long-take run. Frames 5 and 6 gro
 - **`persona_pack` cannot be wired.** That input is a socketless widget in Mie-Tela; copy the path from `TelaActorPack`'s output by hand.
 - **Frame Pins and First/Last Frame are mutually exclusive.** Mie-Tela's `validate_frame_pins` rejects pinning a frame that is already locked.
 - **Length snaps to 17k+5.** "4.0 s" is really 107 frames (4.46 s), not 96.
-- **Sources are normalized to 24 fps.** The whole chain counts frames and seconds at 24 fps, so any 25/30 fps source is first copied to 24 fps (`output/_norm24/`, original untouched, converted once per file). Skip this and the A/B segments get stretched onto a 24 fps timeline at 1.25× their duration, which reads as stutter against the 24 fps generated middle. Measured: a 30 fps / 321-frame / 10.70 s clip becomes 24 fps / 257 frames / 10.71 s — same length.
+- **Sources are normalized to 24 fps; output fps is yours to pick.** The generated segment always runs on a 24 fps internal timeline, so any 25/30 fps source is first copied to 24 fps (`output/_norm24/`, original untouched, converted once per file). The final cut follows the source rate by default, or you can force 24/30/60 via "Output fps" on the segment node. Measured on one 30 fps / 321-frame / 10.70 s clip: following the source gives 309 frames / 10.30 s / 30 fps, forcing 24 gives 247 frames / 10.29 s / 24 fps — same duration, no slowdown.
 
 ## License
 

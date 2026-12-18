@@ -109,10 +109,13 @@ class TelaBridgeSplit:
 
         # 整条链路按 24fps 算帧号和时长，源是 25/30fps 先归一，切点才落在对的秒上
         src_fps = probe_fps(src)
+        out_fps_cfg = int(seg.get("out_fps", 0) or 0)
         fps_note = ""
         if abs(src_fps - 24.0) >= 0.05:
             src = ensure_24fps(src, "长视频 ")
             fps_note = "源 %.2ffps → 已转 24fps 再切\n" % src_fps
+        fps_note += ("成片帧率：%d（段参数手填）\n" % out_fps_cfg if out_fps_cfg > 0
+                     else "成片帧率：跟源 %.0ffps\n" % src_fps)
 
         n, sw, sh = probe_video(src)
         total = int(seg["total"])
@@ -138,7 +141,9 @@ class TelaBridgeSplit:
                cut1, n - 1, b_frames, b_frames / 24.0)
         )
         if 只演练:
-            return ({"a_path": "", "b_path": "", "report": head + "（只演练，没有切文件）"},
+            return ({"a_path": "", "b_path": "", "src_fps": src_fps,
+                     "out_fps": int(seg.get("out_fps", 0) or 0),
+                     "report": head + "（只演练，没有切文件）"},
                     head + "（只演练，没有切文件）")
 
         sub = (输出文件夹 or "_split").strip().strip("/\\") or "_split"
@@ -155,7 +160,8 @@ class TelaBridgeSplit:
         report = head + "A → %s\nB → %s\n音频：%s" % (
             os.path.basename(a_dst), os.path.basename(b_dst), "保留" if audio else "源无音轨")
         print("[TelaBridgeSplit]\n" + report)
-        return ({"a_path": a_dst, "b_path": b_dst, "report": report}, report)
+        return ({"a_path": a_dst, "b_path": b_dst, "report": report,
+                 "src_fps": src_fps, "out_fps": int(seg.get("out_fps", 0) or 0)}, report)
 
 
 class TelaSaveVideo:
@@ -170,6 +176,8 @@ class TelaSaveVideo:
                                     "tooltip": "ComfyUI/output 下的子目录名"}),
                 "文件名": ("STRING", {"default": "",
                                   "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳"}),
+                "帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
+                              "tooltip": "0 = 24fps（Tela 原生时间轴）；填 25/30/60 = 成片按这个帧率存"}),
             },
             "optional": {
                 "audio": ("AUDIO",),
@@ -182,9 +190,11 @@ class TelaSaveVideo:
     CATEGORY = "MiniMax H3 / TelaBridge"
     OUTPUT_NODE = True
 
-    def run(self, images, 输出文件夹="telabridge", 文件名="", audio=None):
+    def run(self, images, 输出文件夹="telabridge", 文件名="", 帧率=0, audio=None):
         n = int(images.shape[0])
         H, W = int(images.shape[1]), int(images.shape[2])
+        fps = float(帧率 or 24)
+        fps = max(1.0, min(120.0, fps))
         sub = (输出文件夹 or "telabridge").strip().strip("/\\") or "telabridge"
         base = (文件名 or "").strip().strip("/\\")
         stamp = time.strftime("%Y%m%d_%H%M%S")
@@ -202,7 +212,7 @@ class TelaSaveVideo:
 
             cmd = [FFMPEG, "-y", "-v", "error",
                    "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H),
-                   "-r", "24", "-i", "-"]
+                   "-r", "%.6f" % fps, "-i", "-"]
             if wav:
                 cmd += ["-i", wav]
             cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "medium",
@@ -227,8 +237,8 @@ class TelaSaveVideo:
             import shutil as _sh
             _sh.rmtree(tmp, ignore_errors=True)
 
-        report = "%s  %d 帧（%.2f 秒）%d×%d%s" % (
-            os.path.basename(dst), n, n / 24.0, W, H, "，含音轨" if wav else "，无音轨")
+        report = "%s  %d 帧（%.2f 秒，%.0ffps）%d×%d%s" % (
+            os.path.basename(dst), n, n / fps, fps, W, H, "，含音轨" if wav else "，无音轨")
         print("[TelaSaveVideo] " + report)
         ui = {"images": [{"filename": os.path.basename(dst), "subfolder": sub, "type": "output"}],
               "animated": (True,)}
