@@ -127,7 +127,8 @@
           "name": "width",
           "type": "INT",
           "widget": {
-            "name": "width"
+            "name": "width",
+            "value": 1344
           },
           "link": 1
         },
@@ -135,7 +136,8 @@
           "name": "height",
           "type": "INT",
           "widget": {
-            "name": "height"
+            "name": "height",
+            "value": 768
           },
           "link": 2
         },
@@ -143,7 +145,8 @@
           "name": "length",
           "type": "INT",
           "widget": {
-            "name": "length"
+            "name": "length",
+            "value": 124
           },
           "link": 3
         }
@@ -407,6 +410,7 @@
       "widgets_values": [
         "empty latent",
         20261218,
+        "fixed",
         6,
         "pika_6",
         "default",

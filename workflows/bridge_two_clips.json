@@ -1,1 +1,1412 @@
-{"id":"e0c63511-a3a3-4605-bde0-b14529826d39","revision":0,"last_node_id":12,"last_link_id":19,"nodes":[{"id":0,"type":"TelaSegSize","pos":[-357.75210504032657,53.542686441384824],"size":[442.112890625,320],"flags":{},"order":0,"mode":0,"inputs":[{"localized_name":"横竖屏","name":"横竖屏","type":"COMBO","widget":{"name":"横竖屏"},"link":null},{"localized_name":"百万像素","name":"百万像素","type":"FLOAT","widget":{"name":"百万像素"},"link":null},{"localized_name":"中间段有效时长秒","name":"中间段有效时长秒","type":"FLOAT","widget":{"name":"中间段有效时长秒"},"link":null},{"localized_name":"首尾引导帧数","name":"首尾引导帧数","type":"INT","widget":{"name":"首尾引导帧数"},"link":null}],"outputs":[{"localized_name":"宽度","name":"宽度","type":"INT","slot_index":0,"links":[1]},{"localized_name":"高度","name":"高度","type":"INT","slot_index":1,"links":[2]},{"localized_name":"中间段帧数","name":"中间段帧数","type":"INT","slot_index":2,"links":[3]},{"localized_name":"段参数包","name":"段参数包","type":"TELASEG","slot_index":3,"links":[4,5]},{"localized_name":"说明","name":"说明","type":"STRING","slot_index":4,"links":[]}],"title":"① 段参数：横竖屏 + 百万像素 + 空洞秒数（宽高帧数走这根线）","properties":{"Node name for S&R":"TelaSegSize"},"widgets_values":["9:16 竖屏",0.52,4,5],"widgets_values_named":{"横竖屏":"9:16 竖屏","百万像素":0.52,"中间段有效时长秒":4,"首尾引导帧数":5}},{"id":1,"type":"MieTelaH3Models","pos":[-330.36920216457924,-259.49305321559405],"size":[440,260],"flags":{},"order":1,"mode":0,"inputs":[{"localized_name":"lora_stack","name":"lora_stack","shape":7,"type":"MIE_TELA_LORA_STACK","link":null},{"localized_name":"Main Model (FL2VA / Ref2VA)","name":"checkpoint","type":"COMBO","widget":{"name":"checkpoint"},"link":null},{"localized_name":"Text Encoder (Qwen3-VL 32B)","name":"text_encoder","type":"COMBO","widget":{"name":"text_encoder"},"link":null},{"localized_name":"Video VAE (H3)","name":"video_vae","type":"COMBO","widget":{"name":"video_vae"},"link":null},{"localized_name":"Audio VAE (H3)","name":"audio_vae","type":"COMBO","widget":{"name":"audio_vae"},"link":null}],"outputs":[{"localized_name":"model","name":"model","type":"MIE_TELA_MODEL","slot_index":0,"links":[14]}],"title":"② Tela 引擎模型（ref2va）","properties":{"aux_id":"MieMieeeee/ComfyUI-Mie-Tela","ver":"e3051617c2e2471ed42f04bfb26b91c91b4fe6cc","Node name for S&R":"MieTelaH3Models"},"widgets_values":["minimax_h3_ref2va_pruned_int8_convrot.safetensors","qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors","minimax_h3_video_vae_int8_convrot.safetensors","minimax_h3_audio_vae_fp32.safetensors"],"widgets_values_named":{"checkpoint":"minimax_h3_ref2va_pruned_int8_convrot.safetensors","text_encoder":"qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors","video_vae":"minimax_h3_video_vae_int8_convrot.safetensors","audio_vae":"minimax_h3_audio_vae_fp32.safetensors"}},{"id":2,"type":"EmptyMiniMaxH3LatentAV","pos":[251.77954975895298,-255.261695168235],"size":[340,130],"flags":{},"order":7,"mode":0,"inputs":[{"localized_name":"宽度","name":"width","type":"INT","widget":{"name":"width"},"link":1},{"localized_name":"高度","name":"height","type":"INT","widget":{"name":"height"},"link":2},{"localized_name":"长度","name":"length","type":"INT","widget":{"name":"length"},"link":3}],"outputs":[{"localized_name":"Latent","name":"LATENT","type":"LATENT","slot_index":0,"links":[15]}],"title":"③ 空 latent（宽高帧数自动接）","properties":{"cnr_id":"comfy-core","ver":"0.46.0","Node name for S&R":"EmptyMiniMaxH3LatentAV"},"widgets_values":[1344,768,124],"widgets_values_named":{"width":1344,"height":768,"length":124}},{"id":9,"type":"LoadVideo","pos":[-660.5896368435577,505.191906881965],"size":[420,815.1764705882354],"flags":{},"order":2,"mode":0,"inputs":[{"localized_name":"文件","name":"file","type":"COMBO","widget":{"name":"file"},"link":null},{"localized_name":"选择要上传的文件","name":"upload","type":"IMAGEUPLOAD","widget":{"name":"upload"},"link":null}],"outputs":[{"localized_name":"视频","name":"VIDEO","type":"VIDEO","slot_index":0,"links":[6]}],"title":"④ 长视频：整条素材（分割模式用这个）","properties":{"cnr_id":"comfy-core","ver":"0.46.0","Node name for S&R":"LoadVideo"},"widgets_values":["telasplit_long.mp4","image"],"widgets_values_named":{"file":"telasplit_long.mp4","upload":"image"}},{"id":8,"type":"TelaBridgeSplit","pos":[-213.17025645043054,500.9711972619998],"size":[440,300],"flags":{},"order":8,"mode":0,"inputs":[{"localized_name":"段参数包","name":"段参数包","type":"H3SEG,TELASEG","link":4},{"localized_name":"长视频","name":"长视频","type":"VIDEO","link":6},{"localized_name":"中间段起点秒","name":"中间段起点秒","type":"FLOAT","widget":{"name":"中间段起点秒"},"link":null},{"localized_name":"输出文件夹","name":"输出文件夹","shape":7,"type":"STRING","widget":{"name":"输出文件夹"},"link":null},{"localized_name":"只演练","name":"只演练","shape":7,"type":"BOOLEAN","widget":{"name":"只演练"},"link":null}],"outputs":[{"localized_name":"分割包","name":"分割包","type":"TELASPLIT","slot_index":0,"links":[7]},{"localized_name":"报告","name":"报告","type":"STRING","slot_index":1,"links":[]}],"title":"⑤ 按秒切：空洞从第几秒起，长度 = ① 的秒数","properties":{"Node name for S&R":"TelaBridgeSplit"},"widgets_values":[13,"_split",false],"widgets_values_named":{"中间段起点秒":13,"输出文件夹":"_split","只演练":false}},{"id":10,"type":"LoadVideo","pos":[279.6806827261426,538.2039118995345],"size":[420,815.1764705882354],"flags":{},"order":3,"mode":4,"inputs":[{"localized_name":"文件","name":"file","type":"COMBO","widget":{"name":"file"},"link":null},{"localized_name":"选择要上传的文件","name":"upload","type":"IMAGEUPLOAD","widget":{"name":"upload"},"link":null}],"outputs":[{"localized_name":"视频","name":"VIDEO","type":"VIDEO","slot_index":0,"links":[8]}],"title":"⑥ 现成前段（双文件模式用；接了⑤就忽略）","properties":{"cnr_id":"comfy-core","ver":"0.46.0","Node name for S&R":"LoadVideo"},"widgets_values":["tela_s1.mp4","image"],"widgets_values_named":{"file":"tela_s1.mp4","upload":"image"}},{"id":11,"type":"LoadVideo","pos":[742.1056196210469,545.0076043123537],"size":[420,815.1764705882356],"flags":{},"order":4,"mode":4,"inputs":[{"localized_name":"文件","name":"file","type":"COMBO","widget":{"name":"file"},"link":null},{"localized_name":"选择要上传的文件","name":"upload","type":"IMAGEUPLOAD","widget":{"name":"upload"},"link":null}],"outputs":[{"localized_name":"视频","name":"VIDEO","type":"VIDEO","slot_index":0,"links":[9]}],"title":"⑦ 现成后段（双文件模式用）","properties":{"cnr_id":"comfy-core","ver":"0.46.0","Node name for S&R":"LoadVideo"},"widgets_values":["tela_s3.mp4","image"],"widgets_values_named":{"file":"tela_s3.mp4","upload":"image"}},{"id":3,"type":"TelaBridgePins","pos":[874.6205554544672,111.52515758167664],"size":[460,330],"flags":{},"order":9,"mode":0,"inputs":[{"localized_name":"段参数包","name":"段参数包","type":"H3SEG,TELASEG","link":5},{"localized_name":"前段视频","name":"前段视频","shape":7,"type":"VIDEO","link":8},{"localized_name":"后段视频","name":"后段视频","shape":7,"type":"VIDEO","link":9},{"localized_name":"分割包","name":"分割包","shape":7,"type":"TELASPLIT","link":7},{"localized_name":"每边钉帧数","name":"每边钉帧数","type":"INT","widget":{"name":"每边钉帧数"},"link":null},{"localized_name":"后段取帧起点","name":"后段取帧起点","shape":7,"type":"INT","widget":{"name":"后段取帧起点"},"link":null}],"outputs":[{"localized_name":"frame_pins","name":"frame_pins","type":"MIE_TELA_REF2VA_FRAME_PINS","slot_index":0,"links":[10]},{"localized_name":"桥接包","name":"桥接包","type":"TELABRIDGE","slot_index":1,"links":[19]},{"localized_name":"首帧","name":"首帧","type":"IMAGE","slot_index":2,"links":[11]},{"localized_name":"尾帧","name":"尾帧","type":"IMAGE","slot_index":3,"links":[12]},{"localized_name":"报告","name":"报告","type":"STRING","slot_index":4,"links":[]}],"title":"⑧ 双钉：5 帧走帧号钉；填 1 自动改走首尾帧锁","properties":{"Node name for S&R":"TelaBridgePins"},"widgets_values":[5,0],"widgets_values_named":{"每边钉帧数":5,"后段取帧起点":0}},{"id":7,"type":"TelaActorPack","pos":[-12.819665527065817,1439.0542957233038],"size":[420,180],"flags":{},"order":5,"mode":0,"inputs":[{"localized_name":"角色","name":"角色","type":"STRING","widget":{"name":"角色"},"link":null},{"localized_name":"启用","name":"启用","type":"BOOLEAN","widget":{"name":"启用"},"link":null}],"outputs":[{"localized_name":"Persona Pack","name":"Persona Pack","type":"STRING","slot_index":0,"links":[]},{"localized_name":"报告","name":"报告","type":"STRING","slot_index":1,"links":[]}],"title":"⑨ 角色包：refmod 分片目录 → 合成一片","properties":{"Node name for S&R":"TelaActorPack"},"widgets_values":["E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\actorA8",true],"widgets_values_named":{"角色":"E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\actorA8","启用":true}},{"id":4,"type":"MieTelaRef2VAReferences","pos":[1427.0297746397996,637.5456002777804],"size":[420,380],"flags":{},"order":10,"mode":0,"inputs":[{"label":"Add Reference Picture","localized_name":"ref_image_0","name":"reference_images.ref_image_0","shape":7,"type":"IMAGE","link":null},{"label":"Add Reference Video","localized_name":"Reference Video (Ref2VA)","name":"reference_video","shape":7,"type":"VIDEO,IMAGE","link":null},{"label":"Add Reference Audio","localized_name":"Reference Audio (Ref2VA)","name":"reference_audio","shape":7,"type":"AUDIO","link":null},{"label":"Add Reference Audio","localized_name":"audio_0","name":"additional_reference_audio.audio_0","shape":7,"type":"AUDIO","link":null},{"localized_name":"Keep Audio","name":"source_audio","shape":7,"type":"AUDIO","link":null},{"localized_name":"First Frame","name":"lock_first_frame","shape":7,"type":"IMAGE","link":11},{"localized_name":"Last Frame","name":"lock_last_frame","shape":7,"type":"IMAGE","link":12},{"localized_name":"Frame Pins","name":"frame_pins","shape":7,"type":"MIE_TELA_REF2VA_FRAME_PINS","link":10},{"localized_name":"Persona Pack","name":"persona_pack","shape":7,"type":"STRING","widget":{"name":"persona_pack"},"link":null},{"name":"reference_images","type":"COMFY_AUTOGROW_V3","link":null},{"name":"additional_reference_audio","type":"COMFY_AUTOGROW_V3","link":null}],"outputs":[{"localized_name":"references","name":"references","type":"MIE_TELA_REF2VA_REFERENCES","slot_index":0,"links":[16]}],"title":"⑩ 参考集：帧钉 + 首尾帧 + 角色","properties":{"aux_id":"MieMieeeee/ComfyUI-Mie-Tela","ver":"e3051617c2e2471ed42f04bfb26b91c91b4fe6cc","Node name for S&R":"MieTelaRef2VAReferences"},"widgets_values":["E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\_packed\\actorA8_pack.safetensors"],"widgets_values_named":{"persona_pack":"E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\_packed\\actorA8_pack.safetensors"}},{"id":12,"type":"PrimitiveStringMultiline","pos":[901.8957581507157,-266.51283581508665],"size":[470,320],"flags":{},"order":6,"mode":0,"inputs":[{"localized_name":"值","name":"value","type":"STRING","widget":{"name":"value"},"link":null}],"outputs":[{"localized_name":"字符串","name":"STRING","type":"STRING","slot_index":0,"links":[13]}],"title":"⑪ 提示词（文本框，随便拉大）","properties":{"cnr_id":"comfy-core","ver":"0.46.0","Node name for S&R":"PrimitiveStringMultiline"},"widgets_values":["Seaside stone promenade, flat overcast sky, pale stone railing, dark bicycle with a front basket. The same young woman in a white blouse and denim shorts, same bicycle, same lighting. Camera behind her, eye level, slight handheld sway, single continuous take.\n0.0-0.8s: she stands at the bicycle's left side, both hands on the handlebar, right knee lifts.\n0.8-1.8s: her right leg swings forward across the bicycle frame to the far side.\n1.8-2.6s: her right foot settles on the far pedal, weight shifts onto it.\n2.6-3.2s: her hips lower onto the saddle, both hands still on the handlebar.\n3.2-4.0s: she starts pedaling, the crank turns, the bicycle rolls forward.\nNothing else enters the frame. Natural ambient sound: sea waves, gull cries, bicycle chain clicks."],"widgets_values_named":{"value":"Seaside stone promenade, flat overcast sky, pale stone railing, dark bicycle with a front basket. The same young woman in a white blouse and denim shorts, same bicycle, same lighting. Camera behind her, eye level, slight handheld sway, single continuous take.\n0.0-0.8s: she stands at the bicycle's left side, both hands on the handlebar, right knee lifts.\n0.8-1.8s: her right leg swings forward across the bicycle frame to the far side.\n1.8-2.6s: her right foot settles on the far pedal, weight shifts onto it.\n2.6-3.2s: her hips lower onto the saddle, both hands still on the handlebar.\n3.2-4.0s: she starts pedaling, the crank turns, the bicycle rolls forward.\nNothing else enters the frame. Natural ambient sound: sea waves, gull cries, bicycle chain clicks."}},{"id":5,"type":"MieTelaRef2VASamplerV2","pos":[1437.3333740234375,-56.00001017252605],"size":[470,560],"flags":{},"order":11,"mode":0,"inputs":[{"localized_name":"model","name":"model","type":"MIE_TELA_MODEL","link":14},{"localized_name":"prompt","name":"prompt","type":"STRING","link":13},{"localized_name":"H3 Latent","name":"samples","type":"LATENT","link":15},{"localized_name":"references","name":"references","shape":7,"type":"MIE_TELA_REF2VA_REFERENCES","link":16},{"localized_name":"options","name":"options","shape":7,"type":"MIE_TELA_OPTIONS","link":null},{"localized_name":"Sigmas","name":"sigmas","shape":7,"type":"SIGMAS","link":null},{"localized_name":"Sampler Override","name":"sampler_override","shape":7,"type":"SAMPLER","link":null},{"localized_name":"Start From","name":"start_from","type":"COMBO","widget":{"name":"start_from"},"link":null},{"localized_name":"seed","name":"seed","type":"INT","widget":{"name":"seed"},"link":null},{"localized_name":"steps","name":"steps","type":"INT","widget":{"name":"steps"},"link":null},{"localized_name":"sampler","name":"sampler","type":"COMBO","widget":{"name":"sampler"},"link":null},{"localized_name":"scheduler","name":"scheduler","type":"COMBO","widget":{"name":"scheduler"},"link":null},{"localized_name":"denoise","name":"denoise","type":"FLOAT","widget":{"name":"denoise"},"link":null},{"localized_name":"Video Shift","name":"video_shift","shape":7,"type":"FLOAT","widget":{"name":"video_shift"},"link":null},{"localized_name":"Audio Shift","name":"audio_shift","shape":7,"type":"FLOAT","widget":{"name":"audio_shift"},"link":null}],"outputs":[{"localized_name":"video_latent","name":"video_latent","type":"LATENT","slot_index":0,"links":[]},{"localized_name":"audio","name":"audio","type":"AUDIO","slot_index":1,"links":[18]},{"localized_name":"images","name":"images","type":"IMAGE","slot_index":2,"links":[17]},{"localized_name":"AV Latent","name":"AV Latent","type":"LATENT","slot_index":3,"links":[]}],"title":"⑫ 采样（6 步 pika_6）","properties":{"aux_id":"MieMieeeee/ComfyUI-Mie-Tela","ver":"e3051617c2e2471ed42f04bfb26b91c91b4fe6cc","Node name for S&R":"MieTelaRef2VASamplerV2"},"widgets_values":["empty latent",20261218,6,"pika_6","default",1,12,3,3],"widgets_values_named":{"start_from":"empty latent","seed":20261218,"control_after_generate":6,"steps":"pika_6","sampler":"default","scheduler":1,"denoise":12,"video_shift":3,"audio_shift":3}},{"id":6,"type":"TelaConcat","pos":[1940.666707356771,-55.99995930989583],"size":[460,380],"flags":{},"order":12,"mode":0,"inputs":[{"localized_name":"images","name":"images","type":"IMAGE","link":17},{"localized_name":"桥接包","name":"桥接包","type":"TELABRIDGE,H3BRIDGE","link":19},{"localized_name":"audio","name":"audio","shape":7,"type":"AUDIO","link":18},{"localized_name":"输出文件夹","name":"输出文件夹","type":"STRING","widget":{"name":"输出文件夹"},"link":null},{"localized_name":"文件名","name":"文件名","type":"STRING","widget":{"name":"文件名"},"link":null},{"localized_name":"保存中间段","name":"保存中间段","type":"BOOLEAN","widget":{"name":"保存中间段"},"link":null},{"localized_name":"生成分段演示","name":"生成分段演示","type":"BOOLEAN","widget":{"name":"生成分段演示"},"link":null}],"outputs":[{"localized_name":"成片路径","name":"成片路径","type":"STRING","slot_index":0,"links":[]},{"localized_name":"报告","name":"报告","type":"STRING","slot_index":1,"links":[]}],"title":"⑬ 拼接成片：一根线带齐参数，跑完直接在这里播","properties":{"Node name for S&R":"TelaConcat"},"widgets_values":["telabridge","",true,true],"widgets_values_named":{"输出文件夹":"telabridge","文件名":"","保存中间段":true,"生成分段演示":true}}],"links":[[1,0,0,2,0,"INT"],[2,0,1,2,1,"INT"],[3,0,2,2,2,"INT"],[4,0,3,8,0,"TELASEG"],[5,0,3,3,0,"TELASEG"],[6,9,0,8,1,"VIDEO"],[7,8,0,3,3,"TELASPLIT"],[8,10,0,3,1,"VIDEO"],[9,11,0,3,2,"VIDEO"],[10,3,0,4,7,"MIE_TELA_REF2VA_FRAME_PINS"],[11,3,2,4,5,"IMAGE"],[12,3,3,4,6,"IMAGE"],[13,12,0,5,1,"STRING"],[14,1,0,5,0,"MIE_TELA_MODEL"],[15,2,0,5,2,"LATENT"],[16,4,0,5,3,"MIE_TELA_REF2VA_REFERENCES"],[17,5,2,6,0,"IMAGE"],[18,5,1,6,2,"AUDIO"],[19,3,1,6,1,"TELABRIDGE"]],"groups":[],"config":{},"extra":{"ds":{"scale":0.7260000000000003,"offset":[853.6786973917262,323.48806824896525]}},"version":0.4}
+{
+  "id": "e0c63511-a3a3-4605-bde0-b14529826d39",
+  "revision": 0,
+  "last_node_id": 12,
+  "last_link_id": 19,
+  "nodes": [
+    {
+      "id": 0,
+      "type": "TelaSegSize",
+      "pos": [
+        -357.75210504032657,
+        53.542686441384824
+      ],
+      "size": [
+        442.112890625,
+        320
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "横竖屏",
+          "name": "横竖屏",
+          "type": "COMBO",
+          "widget": {
+            "name": "横竖屏",
+            "value": "9:16 竖屏"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "百万像素",
+          "name": "百万像素",
+          "type": "FLOAT",
+          "widget": {
+            "name": "百万像素",
+            "value": 0.52
+          },
+          "link": null
+        },
+        {
+          "localized_name": "中间段有效时长秒",
+          "name": "中间段有效时长秒",
+          "type": "FLOAT",
+          "widget": {
+            "name": "中间段有效时长秒",
+            "value": 4
+          },
+          "link": null
+        },
+        {
+          "localized_name": "首尾引导帧数",
+          "name": "首尾引导帧数",
+          "type": "INT",
+          "widget": {
+            "name": "首尾引导帧数",
+            "value": 5
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "宽度",
+          "name": "宽度",
+          "type": "INT",
+          "slot_index": 0,
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "高度",
+          "name": "高度",
+          "type": "INT",
+          "slot_index": 1,
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "中间段帧数",
+          "name": "中间段帧数",
+          "type": "INT",
+          "slot_index": 2,
+          "links": [
+            3
+          ]
+        },
+        {
+          "localized_name": "段参数包",
+          "name": "段参数包",
+          "type": "TELASEG",
+          "slot_index": 3,
+          "links": [
+            4,
+            5
+          ]
+        },
+        {
+          "localized_name": "说明",
+          "name": "说明",
+          "type": "STRING",
+          "slot_index": 4,
+          "links": []
+        }
+      ],
+      "title": "① 段参数：横竖屏 + 百万像素 + 空洞秒数（宽高帧数走这根线）",
+      "properties": {
+        "Node name for S&R": "TelaSegSize"
+      },
+      "widgets_values": [
+        "9:16 竖屏",
+        0.52,
+        4,
+        5
+      ],
+      "widgets_values_named": {
+        "横竖屏": "9:16 竖屏",
+        "百万像素": 0.52,
+        "中间段有效时长秒": 4,
+        "首尾引导帧数": 5
+      }
+    },
+    {
+      "id": 1,
+      "type": "MieTelaH3Models",
+      "pos": [
+        -330.36920216457924,
+        -259.49305321559405
+      ],
+      "size": [
+        440,
+        260
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "lora_stack",
+          "name": "lora_stack",
+          "shape": 7,
+          "type": "MIE_TELA_LORA_STACK",
+          "link": null
+        },
+        {
+          "localized_name": "Main Model (FL2VA / Ref2VA)",
+          "name": "checkpoint",
+          "type": "COMBO",
+          "widget": {
+            "name": "checkpoint",
+            "value": "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Text Encoder (Qwen3-VL 32B)",
+          "name": "text_encoder",
+          "type": "COMBO",
+          "widget": {
+            "name": "text_encoder",
+            "value": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Video VAE (H3)",
+          "name": "video_vae",
+          "type": "COMBO",
+          "widget": {
+            "name": "video_vae",
+            "value": "minimax_h3_video_vae_int8_convrot.safetensors"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Audio VAE (H3)",
+          "name": "audio_vae",
+          "type": "COMBO",
+          "widget": {
+            "name": "audio_vae",
+            "value": "minimax_h3_audio_vae_fp32.safetensors"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MIE_TELA_MODEL",
+          "slot_index": 0,
+          "links": [
+            14
+          ]
+        }
+      ],
+      "title": "② Tela 引擎模型（ref2va）",
+      "properties": {
+        "aux_id": "MieMieeeee/ComfyUI-Mie-Tela",
+        "ver": "e3051617c2e2471ed42f04bfb26b91c91b4fe6cc",
+        "Node name for S&R": "MieTelaH3Models"
+      },
+      "widgets_values": [
+        "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "minimax_h3_video_vae_int8_convrot.safetensors",
+        "minimax_h3_audio_vae_fp32.safetensors"
+      ],
+      "widgets_values_named": {
+        "checkpoint": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "text_encoder": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "video_vae": "minimax_h3_video_vae_int8_convrot.safetensors",
+        "audio_vae": "minimax_h3_audio_vae_fp32.safetensors"
+      }
+    },
+    {
+      "id": 2,
+      "type": "EmptyMiniMaxH3LatentAV",
+      "pos": [
+        251.77954975895298,
+        -255.261695168235
+      ],
+      "size": [
+        340,
+        130
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "宽度",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width",
+            "value": 1344
+          },
+          "link": 1
+        },
+        {
+          "localized_name": "高度",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height",
+            "value": 768
+          },
+          "link": 2
+        },
+        {
+          "localized_name": "长度",
+          "name": "length",
+          "type": "INT",
+          "widget": {
+            "name": "length",
+            "value": 124
+          },
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "Latent",
+          "name": "LATENT",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": [
+            15
+          ]
+        }
+      ],
+      "title": "③ 空 latent（宽高帧数自动接）",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.46.0",
+        "Node name for S&R": "EmptyMiniMaxH3LatentAV"
+      },
+      "widgets_values": [
+        1344,
+        768,
+        124
+      ],
+      "widgets_values_named": {
+        "width": 1344,
+        "height": 768,
+        "length": 124
+      }
+    },
+    {
+      "id": 9,
+      "type": "LoadVideo",
+      "pos": [
+        -660.5896368435577,
+        505.191906881965
+      ],
+      "size": [
+        420,
+        815.1764705882354
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "文件",
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file",
+            "value": "telasplit_long.mp4"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "选择要上传的文件",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload",
+            "value": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "视频",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "slot_index": 0,
+          "links": [
+            6
+          ]
+        }
+      ],
+      "title": "④ 长视频：整条素材（分割模式用这个）",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.46.0",
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "telasplit_long.mp4",
+        "image"
+      ],
+      "widgets_values_named": {
+        "file": "telasplit_long.mp4",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 8,
+      "type": "TelaBridgeSplit",
+      "pos": [
+        -213.17025645043054,
+        500.9711972619998
+      ],
+      "size": [
+        440,
+        300
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "段参数包",
+          "name": "段参数包",
+          "type": "H3SEG,TELASEG",
+          "link": 4
+        },
+        {
+          "localized_name": "长视频",
+          "name": "长视频",
+          "type": "VIDEO",
+          "link": 6
+        },
+        {
+          "localized_name": "中间段起点秒",
+          "name": "中间段起点秒",
+          "type": "FLOAT",
+          "widget": {
+            "name": "中间段起点秒",
+            "value": 13
+          },
+          "link": null
+        },
+        {
+          "localized_name": "输出文件夹",
+          "name": "输出文件夹",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "输出文件夹",
+            "value": "_split"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "只演练",
+          "name": "只演练",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "只演练",
+            "value": false
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "分割包",
+          "name": "分割包",
+          "type": "TELASPLIT",
+          "slot_index": 0,
+          "links": [
+            7
+          ]
+        },
+        {
+          "localized_name": "报告",
+          "name": "报告",
+          "type": "STRING",
+          "slot_index": 1,
+          "links": []
+        }
+      ],
+      "title": "⑤ 按秒切：空洞从第几秒起，长度 = ① 的秒数",
+      "properties": {
+        "Node name for S&R": "TelaBridgeSplit"
+      },
+      "widgets_values": [
+        13,
+        "_split",
+        false
+      ],
+      "widgets_values_named": {
+        "中间段起点秒": 13,
+        "输出文件夹": "_split",
+        "只演练": false
+      }
+    },
+    {
+      "id": 10,
+      "type": "LoadVideo",
+      "pos": [
+        279.6806827261426,
+        538.2039118995345
+      ],
+      "size": [
+        420,
+        815.1764705882354
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 4,
+      "inputs": [
+        {
+          "localized_name": "文件",
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file",
+            "value": "tela_s1.mp4"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "选择要上传的文件",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload",
+            "value": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "视频",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "slot_index": 0,
+          "links": [
+            8
+          ]
+        }
+      ],
+      "title": "⑥ 现成前段（双文件模式用；接了⑤就忽略）",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.46.0",
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "tela_s1.mp4",
+        "image"
+      ],
+      "widgets_values_named": {
+        "file": "tela_s1.mp4",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 11,
+      "type": "LoadVideo",
+      "pos": [
+        742.1056196210469,
+        545.0076043123537
+      ],
+      "size": [
+        420,
+        815.1764705882356
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 4,
+      "inputs": [
+        {
+          "localized_name": "文件",
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file",
+            "value": "tela_s3.mp4"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "选择要上传的文件",
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload",
+            "value": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "视频",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "slot_index": 0,
+          "links": [
+            9
+          ]
+        }
+      ],
+      "title": "⑦ 现成后段（双文件模式用）",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.46.0",
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "tela_s3.mp4",
+        "image"
+      ],
+      "widgets_values_named": {
+        "file": "tela_s3.mp4",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 3,
+      "type": "TelaBridgePins",
+      "pos": [
+        874.6205554544672,
+        111.52515758167664
+      ],
+      "size": [
+        460,
+        330
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "段参数包",
+          "name": "段参数包",
+          "type": "H3SEG,TELASEG",
+          "link": 5
+        },
+        {
+          "localized_name": "前段视频",
+          "name": "前段视频",
+          "shape": 7,
+          "type": "VIDEO",
+          "link": 8
+        },
+        {
+          "localized_name": "后段视频",
+          "name": "后段视频",
+          "shape": 7,
+          "type": "VIDEO",
+          "link": 9
+        },
+        {
+          "localized_name": "分割包",
+          "name": "分割包",
+          "shape": 7,
+          "type": "TELASPLIT",
+          "link": 7
+        },
+        {
+          "localized_name": "每边钉帧数",
+          "name": "每边钉帧数",
+          "type": "INT",
+          "widget": {
+            "name": "每边钉帧数",
+            "value": 5
+          },
+          "link": null
+        },
+        {
+          "localized_name": "后段取帧起点",
+          "name": "后段取帧起点",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "后段取帧起点",
+            "value": 0
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "frame_pins",
+          "name": "frame_pins",
+          "type": "MIE_TELA_REF2VA_FRAME_PINS",
+          "slot_index": 0,
+          "links": [
+            10
+          ]
+        },
+        {
+          "localized_name": "桥接包",
+          "name": "桥接包",
+          "type": "TELABRIDGE",
+          "slot_index": 1,
+          "links": [
+            19
+          ]
+        },
+        {
+          "localized_name": "首帧",
+          "name": "首帧",
+          "type": "IMAGE",
+          "slot_index": 2,
+          "links": [
+            11
+          ]
+        },
+        {
+          "localized_name": "尾帧",
+          "name": "尾帧",
+          "type": "IMAGE",
+          "slot_index": 3,
+          "links": [
+            12
+          ]
+        },
+        {
+          "localized_name": "报告",
+          "name": "报告",
+          "type": "STRING",
+          "slot_index": 4,
+          "links": []
+        }
+      ],
+      "title": "⑧ 双钉：5 帧走帧号钉；填 1 自动改走首尾帧锁",
+      "properties": {
+        "Node name for S&R": "TelaBridgePins"
+      },
+      "widgets_values": [
+        5,
+        0
+      ],
+      "widgets_values_named": {
+        "每边钉帧数": 5,
+        "后段取帧起点": 0
+      }
+    },
+    {
+      "id": 7,
+      "type": "TelaActorPack",
+      "pos": [
+        -12.819665527065817,
+        1439.0542957233038
+      ],
+      "size": [
+        420,
+        180
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "角色",
+          "name": "角色",
+          "type": "STRING",
+          "widget": {
+            "name": "角色",
+            "value": "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\actorA8"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "启用",
+          "name": "启用",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "启用",
+            "value": true
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "Persona Pack",
+          "name": "Persona Pack",
+          "type": "STRING",
+          "slot_index": 0,
+          "links": []
+        },
+        {
+          "localized_name": "报告",
+          "name": "报告",
+          "type": "STRING",
+          "slot_index": 1,
+          "links": []
+        }
+      ],
+      "title": "⑨ 角色包：refmod 分片目录 → 合成一片",
+      "properties": {
+        "Node name for S&R": "TelaActorPack"
+      },
+      "widgets_values": [
+        "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\actorA8",
+        true
+      ],
+      "widgets_values_named": {
+        "角色": "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\actorA8",
+        "启用": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "MieTelaRef2VAReferences",
+      "pos": [
+        1427.0297746397996,
+        637.5456002777804
+      ],
+      "size": [
+        420,
+        380
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "label": "Add Reference Picture",
+          "localized_name": "ref_image_0",
+          "name": "reference_images.ref_image_0",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "label": "Add Reference Video",
+          "localized_name": "Reference Video (Ref2VA)",
+          "name": "reference_video",
+          "shape": 7,
+          "type": "VIDEO,IMAGE",
+          "link": null
+        },
+        {
+          "label": "Add Reference Audio",
+          "localized_name": "Reference Audio (Ref2VA)",
+          "name": "reference_audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": null
+        },
+        {
+          "label": "Add Reference Audio",
+          "localized_name": "audio_0",
+          "name": "additional_reference_audio.audio_0",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": null
+        },
+        {
+          "localized_name": "Keep Audio",
+          "name": "source_audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": null
+        },
+        {
+          "localized_name": "First Frame",
+          "name": "lock_first_frame",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 11
+        },
+        {
+          "localized_name": "Last Frame",
+          "name": "lock_last_frame",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 12
+        },
+        {
+          "localized_name": "Frame Pins",
+          "name": "frame_pins",
+          "shape": 7,
+          "type": "MIE_TELA_REF2VA_FRAME_PINS",
+          "link": 10
+        },
+        {
+          "localized_name": "Persona Pack",
+          "name": "persona_pack",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "persona_pack",
+            "value": "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\_packed\\actorA8_pack.safetensors"
+          },
+          "link": null
+        },
+        {
+          "name": "reference_images",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "name": "additional_reference_audio",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "references",
+          "name": "references",
+          "type": "MIE_TELA_REF2VA_REFERENCES",
+          "slot_index": 0,
+          "links": [
+            16
+          ]
+        }
+      ],
+      "title": "⑩ 参考集：帧钉 + 首尾帧 + 角色",
+      "properties": {
+        "aux_id": "MieMieeeee/ComfyUI-Mie-Tela",
+        "ver": "e3051617c2e2471ed42f04bfb26b91c91b4fe6cc",
+        "Node name for S&R": "MieTelaRef2VAReferences"
+      },
+      "widgets_values": [
+        "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\_packed\\actorA8_pack.safetensors"
+      ],
+      "widgets_values_named": {
+        "persona_pack": "E:\\soft\\ComfyUI_windows_portable\\ComfyUI\\models\\refmods\\_packed\\actorA8_pack.safetensors"
+      }
+    },
+    {
+      "id": 12,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        901.8957581507157,
+        -266.51283581508665
+      ],
+      "size": [
+        470,
+        320
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "值",
+          "name": "value",
+          "type": "STRING",
+          "widget": {
+            "name": "value",
+            "value": "Seaside stone promenade, flat overcast sky, pale stone railing, dark bicycle with a front basket. The same young woman in a white blouse and denim shorts, same bicycle, same lighting. Camera behind her, eye level, slight handheld sway, single continuous take.\n0.0-0.8s: she stands at the bicycle's left side, both hands on the handlebar, right knee lifts.\n0.8-1.8s: her right leg swings forward across the bicycle frame to the far side.\n1.8-2.6s: her right foot settles on the far pedal, weight shifts onto it.\n2.6-3.2s: her hips lower onto the saddle, both hands still on the handlebar.\n3.2-4.0s: she starts pedaling, the crank turns, the bicycle rolls forward.\nNothing else enters the frame. Natural ambient sound: sea waves, gull cries, bicycle chain clicks."
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "字符串",
+          "name": "STRING",
+          "type": "STRING",
+          "slot_index": 0,
+          "links": [
+            13
+          ]
+        }
+      ],
+      "title": "⑪ 提示词（文本框，随便拉大）",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.46.0",
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "Seaside stone promenade, flat overcast sky, pale stone railing, dark bicycle with a front basket. The same young woman in a white blouse and denim shorts, same bicycle, same lighting. Camera behind her, eye level, slight handheld sway, single continuous take.\n0.0-0.8s: she stands at the bicycle's left side, both hands on the handlebar, right knee lifts.\n0.8-1.8s: her right leg swings forward across the bicycle frame to the far side.\n1.8-2.6s: her right foot settles on the far pedal, weight shifts onto it.\n2.6-3.2s: her hips lower onto the saddle, both hands still on the handlebar.\n3.2-4.0s: she starts pedaling, the crank turns, the bicycle rolls forward.\nNothing else enters the frame. Natural ambient sound: sea waves, gull cries, bicycle chain clicks."
+      ],
+      "widgets_values_named": {
+        "value": "Seaside stone promenade, flat overcast sky, pale stone railing, dark bicycle with a front basket. The same young woman in a white blouse and denim shorts, same bicycle, same lighting. Camera behind her, eye level, slight handheld sway, single continuous take.\n0.0-0.8s: she stands at the bicycle's left side, both hands on the handlebar, right knee lifts.\n0.8-1.8s: her right leg swings forward across the bicycle frame to the far side.\n1.8-2.6s: her right foot settles on the far pedal, weight shifts onto it.\n2.6-3.2s: her hips lower onto the saddle, both hands still on the handlebar.\n3.2-4.0s: she starts pedaling, the crank turns, the bicycle rolls forward.\nNothing else enters the frame. Natural ambient sound: sea waves, gull cries, bicycle chain clicks."
+      }
+    },
+    {
+      "id": 5,
+      "type": "MieTelaRef2VASamplerV2",
+      "pos": [
+        1437.3333740234375,
+        -56.00001017252605
+      ],
+      "size": [
+        470,
+        560
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MIE_TELA_MODEL",
+          "link": 14
+        },
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "link": 13
+        },
+        {
+          "localized_name": "H3 Latent",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 15
+        },
+        {
+          "localized_name": "references",
+          "name": "references",
+          "shape": 7,
+          "type": "MIE_TELA_REF2VA_REFERENCES",
+          "link": 16
+        },
+        {
+          "localized_name": "options",
+          "name": "options",
+          "shape": 7,
+          "type": "MIE_TELA_OPTIONS",
+          "link": null
+        },
+        {
+          "localized_name": "Sigmas",
+          "name": "sigmas",
+          "shape": 7,
+          "type": "SIGMAS",
+          "link": null
+        },
+        {
+          "localized_name": "Sampler Override",
+          "name": "sampler_override",
+          "shape": 7,
+          "type": "SAMPLER",
+          "link": null
+        },
+        {
+          "localized_name": "Start From",
+          "name": "start_from",
+          "type": "COMBO",
+          "widget": {
+            "name": "start_from",
+            "value": "empty latent"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed",
+            "value": 20261218
+          },
+          "link": null
+        },
+        {
+          "localized_name": "steps",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps",
+            "value": 6
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampler",
+          "name": "sampler",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler",
+            "value": "pika_6"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scheduler",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler",
+            "value": "default"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "denoise",
+          "name": "denoise",
+          "type": "FLOAT",
+          "widget": {
+            "name": "denoise",
+            "value": 1.0
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Video Shift",
+          "name": "video_shift",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "video_shift",
+            "value": 12.0
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Audio Shift",
+          "name": "audio_shift",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "audio_shift",
+            "value": 3.0
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "video_latent",
+          "name": "video_latent",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": []
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "slot_index": 1,
+          "links": [
+            18
+          ]
+        },
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "slot_index": 2,
+          "links": [
+            17
+          ]
+        },
+        {
+          "localized_name": "AV Latent",
+          "name": "AV Latent",
+          "type": "LATENT",
+          "slot_index": 3,
+          "links": []
+        }
+      ],
+      "title": "⑫ 采样（6 步 pika_6）",
+      "properties": {
+        "aux_id": "MieMieeeee/ComfyUI-Mie-Tela",
+        "ver": "e3051617c2e2471ed42f04bfb26b91c91b4fe6cc",
+        "Node name for S&R": "MieTelaRef2VASamplerV2"
+      },
+      "widgets_values": [
+        "empty latent",
+        20261218,
+        "fixed",
+        6,
+        "pika_6",
+        "default",
+        1.0,
+        12.0,
+        3.0
+      ],
+      "widgets_values_named": {
+        "start_from": "empty latent",
+        "seed": 20261218,
+        "control_after_generate": 6,
+        "steps": "pika_6",
+        "sampler": "default",
+        "scheduler": 1,
+        "denoise": 12,
+        "video_shift": 3,
+        "audio_shift": 3
+      }
+    },
+    {
+      "id": 6,
+      "type": "TelaConcat",
+      "pos": [
+        1940.666707356771,
+        -55.99995930989583
+      ],
+      "size": [
+        460,
+        380
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 17
+        },
+        {
+          "localized_name": "桥接包",
+          "name": "桥接包",
+          "type": "TELABRIDGE,H3BRIDGE",
+          "link": 19
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 18
+        },
+        {
+          "localized_name": "输出文件夹",
+          "name": "输出文件夹",
+          "type": "STRING",
+          "widget": {
+            "name": "输出文件夹",
+            "value": "telabridge"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "文件名",
+          "name": "文件名",
+          "type": "STRING",
+          "widget": {
+            "name": "文件名",
+            "value": ""
+          },
+          "link": null
+        },
+        {
+          "localized_name": "保存中间段",
+          "name": "保存中间段",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "保存中间段",
+            "value": true
+          },
+          "link": null
+        },
+        {
+          "localized_name": "生成分段演示",
+          "name": "生成分段演示",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "生成分段演示",
+            "value": true
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "成片路径",
+          "name": "成片路径",
+          "type": "STRING",
+          "slot_index": 0,
+          "links": []
+        },
+        {
+          "localized_name": "报告",
+          "name": "报告",
+          "type": "STRING",
+          "slot_index": 1,
+          "links": []
+        }
+      ],
+      "title": "⑬ 拼接成片：一根线带齐参数，跑完直接在这里播",
+      "properties": {
+        "Node name for S&R": "TelaConcat"
+      },
+      "widgets_values": [
+        "telabridge",
+        "",
+        true,
+        true
+      ],
+      "widgets_values_named": {
+        "输出文件夹": "telabridge",
+        "文件名": "",
+        "保存中间段": true,
+        "生成分段演示": true
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      0,
+      0,
+      2,
+      0,
+      "INT"
+    ],
+    [
+      2,
+      0,
+      1,
+      2,
+      1,
+      "INT"
+    ],
+    [
+      3,
+      0,
+      2,
+      2,
+      2,
+      "INT"
+    ],
+    [
+      4,
+      0,
+      3,
+      8,
+      0,
+      "TELASEG"
+    ],
+    [
+      5,
+      0,
+      3,
+      3,
+      0,
+      "TELASEG"
+    ],
+    [
+      6,
+      9,
+      0,
+      8,
+      1,
+      "VIDEO"
+    ],
+    [
+      7,
+      8,
+      0,
+      3,
+      3,
+      "TELASPLIT"
+    ],
+    [
+      8,
+      10,
+      0,
+      3,
+      1,
+      "VIDEO"
+    ],
+    [
+      9,
+      11,
+      0,
+      3,
+      2,
+      "VIDEO"
+    ],
+    [
+      10,
+      3,
+      0,
+      4,
+      7,
+      "MIE_TELA_REF2VA_FRAME_PINS"
+    ],
+    [
+      11,
+      3,
+      2,
+      4,
+      5,
+      "IMAGE"
+    ],
+    [
+      12,
+      3,
+      3,
+      4,
+      6,
+      "IMAGE"
+    ],
+    [
+      13,
+      12,
+      0,
+      5,
+      1,
+      "STRING"
+    ],
+    [
+      14,
+      1,
+      0,
+      5,
+      0,
+      "MIE_TELA_MODEL"
+    ],
+    [
+      15,
+      2,
+      0,
+      5,
+      2,
+      "LATENT"
+    ],
+    [
+      16,
+      4,
+      0,
+      5,
+      3,
+      "MIE_TELA_REF2VA_REFERENCES"
+    ],
+    [
+      17,
+      5,
+      2,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      18,
+      5,
+      1,
+      6,
+      2,
+      "AUDIO"
+    ],
+    [
+      19,
+      3,
+      1,
+      6,
+      1,
+      "TELABRIDGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.7260000000000003,
+      "offset": [
+        853.6786973917262,
+        323.48806824896525
+      ]
+    }
+  },
+  "version": 0.4
+}
