@@ -159,7 +159,7 @@ class TelaSaveVideo:
         return {
             "required": {
                 "images": ("IMAGE",),
-                "输出文件夹": ("STRING", {"default": "h3bridge",
+                "输出文件夹": ("STRING", {"default": "telabridge",
                                     "tooltip": "ComfyUI/output 下的子目录名"}),
                 "文件名": ("STRING", {"default": "",
                                   "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳"}),
@@ -175,10 +175,10 @@ class TelaSaveVideo:
     CATEGORY = "MiniMax H3 / TelaBridge"
     OUTPUT_NODE = True
 
-    def run(self, images, 输出文件夹="h3bridge", 文件名="", audio=None):
+    def run(self, images, 输出文件夹="telabridge", 文件名="", audio=None):
         n = int(images.shape[0])
         H, W = int(images.shape[1]), int(images.shape[2])
-        sub = (输出文件夹 or "h3bridge").strip().strip("/\\") or "h3bridge"
+        sub = (输出文件夹 or "telabridge").strip().strip("/\\") or "telabridge"
         base = (文件名 or "").strip().strip("/\\")
         stamp = time.strftime("%Y%m%d_%H%M%S")
         name = ("%s_%s" % (base, stamp)) if base else ("video_%s" % stamp)
