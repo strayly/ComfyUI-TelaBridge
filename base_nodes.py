@@ -137,8 +137,9 @@ class TelaConcat:
                                   "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳，不会覆盖旧成片"}),
                 "保存中间段": ("BOOLEAN", {"default": True,
                                      "tooltip": "把生成段原片（含重复头尾）和掐帧后的内容各存一条 mp4"}),
-                "生成分段演示": ("BOOLEAN", {"default": True,
-                                      "tooltip": "在成片左上角标出 A / MID / B，看接缝位置"}),
+                "生成分段演示": ("BOOLEAN", {"default": False,
+                                      "tooltip": "关着就只出干净的成片。打开会另存一条 *_分段演示.mp4，"
+                                                 "左上角标 A / MID / B 供对位，别当成品用"}),
             },
             "optional": {
                 "audio": ("AUDIO",),
