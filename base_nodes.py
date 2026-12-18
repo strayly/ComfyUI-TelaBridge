@@ -168,7 +168,7 @@ class TelaConcat:
         name = ("%s_%s" % (base, stamp)) if base else ("bridge_%s" % stamp)
         audio = kw.get("audio")
         want_mid = bool(kw.get("保存中间段", True))
-        want_demo = bool(kw.get("生成分段演示", True))
+        want_demo = bool(kw.get("生成分段演示", False))
 
         total = images.shape[0]
         # 成片帧率：段参数里「成片帧率」>0 就用它，=0 就跟源视频（Split 探到的 src_fps）
