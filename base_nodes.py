@@ -90,10 +90,9 @@ class TelaSegSize:
                                         "tooltip": "中间段成片里实际占几秒。生成帧数 = 秒×24 + 头尾各 n 帧"}),
                 "首尾引导帧数": ("INT", {"default": 5, "min": 1, "max": 40, "step": 1,
                                    "tooltip": "每边钉几帧的默认值。1 = 走首尾帧锁，≥2 = 多帧钉"}),
-                "成片帧率": ("INT", {"default": 30, "min": 0, "max": 120, "step": 1,
-                                  "tooltip": "默认 30。60Hz 屏幕上 30fps 正好 2:2 刷新，24fps 是 2.5:1 会看着一顿一顿。"
-                                             "0 = 跟源的真实帧率；填 24/25/30/48/60 = 强制。"
-                                             "生成段内部永远是 24fps，这里只管最后那条成片，升帧走运动插值。"}),
+                "成片帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
+                                  "tooltip": "0 = 跟源片帧率（源 30 就 30、源 24 就 24、源 10 就 10）。"
+                                             "填了数才强制，填的和源不一致时 A/B 自动转成这个帧率。"}),
             },
         }
 
@@ -303,9 +302,6 @@ class TelaConcat:
             others = " / ".join(x for x in (os.path.basename(mid_raw_out) if mid_raw_out else "",
                                             os.path.basename(demo) if demo else "") if x) or "无"
             fps_hint = ""
-            if 22.5 <= fps <= 25.5:
-                fps_hint = ("\n提示：%.0ffps 在 60Hz 屏上是 2.5:1 刷新，看着会一顿一顿（片子本身帧帧均匀）。"
-                            "要顺就把「成片帧率」填 30。" % fps)
             if extend:
                 report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 延长内容 %d 帧（%.2f 秒），尾部不锁\n"

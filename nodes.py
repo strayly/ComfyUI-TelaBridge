@@ -232,13 +232,9 @@ class TelaBridgePins:
         if not a_path:
             raise RuntimeError("前段视频没接：要么接「分割包」，要么用 LoadVideo 选前段视频。")
 
-        # A/B 已经是真实帧率（Split 切的时候去掉了 pulldown 重复帧）；独立接的两段这里现探
-        if split.get("src_fps"):
-            a_fps = float(split["src_fps"])
-            b_fps = a_fps
-        else:
-            a_fps, _ = detect_real_fps(a_path)
-            b_fps = detect_real_fps(b_path)[0] if b_path else 0.0
+        # A/B 就用各自的帧率（Split 切的时候就是源帧率）；独立接的两段也按各自容器帧率算
+        a_fps = probe_fps(a_path)
+        b_fps = probe_fps(b_path) if b_path else 0.0
 
         # 成片帧率：段参数里填了就用手填的，=0 就跟源视频
         out_fps = int(seg.get("out_fps", 0) or 0)
