@@ -16,26 +16,15 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import FFMPEG, FFPROBE, _run, probe_fps
+from .nodes import FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path
 
-RATIOS = {
-    "9:16 竖屏": (9, 16),
-    "16:9 横屏": (16, 9),
-    "3:4 竖屏": (3, 4),
-    "4:3 横屏": (4, 3),
-    "1:1 方形": (1, 1),
-}
+def _snap32(v):
+    """宽高吸附到 32 的倍数（H3 latent 按 16/32 切块）。"""
+    return max(32, int(round(float(v) / 32.0)) * 32)
 
 
-def calc_size(ratio_key, megapixels):
-    """横竖屏 + 百万像素 → 宽高（吸附到 16 的倍数，latent 按 16 切块）。"""
-    rw, rh = RATIOS.get(ratio_key, (9, 16))
-    px = max(0.05, float(megapixels)) * 1e6
-    w = (px * rw / rh) ** 0.5
-    h = (px * rh / rw) ** 0.5
-    w = max(16, int(round(w / 16.0)) * 16)
-    h = max(16, int(round(h / 16.0)) * 16)
-    return w, h
+# Tela/H3 引擎内部时间线固定 24fps；源素材帧率以各自容器实测为准。
+ENGINE_FPS = 24.0
 
 
 def snap_guide(n):
@@ -73,9 +62,87 @@ def _write_wav(path, waveform, sample_rate):
         f.writeframes(pcm.tobytes())
 
 
-class TelaSegSize:
-    """横竖屏 + 百万像素 + 秒数 → 宽 / 高 / 中间段总帧数 / 段参数包。
+def _has_audio(path):
+    if not path or not os.path.isfile(path):
+        return False
+    out = _run([FFPROBE, "-v", "error", "-select_streams", "a",
+                "-show_entries", "stream=index", "-of", "csv=p=0", path]).decode().strip()
+    return bool(out)
 
+
+def _audio_duration(path):
+    try:
+        out = _run([FFPROBE, "-v", "error", "-select_streams", "a:0",
+                    "-show_entries", "stream=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1", path]).decode().strip()
+        return float(out)
+    except Exception:
+        return 0.0
+
+
+def _build_orig_middle_audio(pkg, mid_sec, dst_wav):
+    """按桥接包为中间段拼一条「沿用原片」音轨；无源音轨时返回 None。
+
+    长视频挖洞：从源片 [hole_t0, hole_t1) 时间窗截音轨。
+    两段衔接：A 保留段的尾 1 秒 + B 保留段的头 1 秒淡入淡出拼接，补/裁到中间段时长
+    （前段末尾、后段开头被舍弃的部分不参与取音）。
+    单段延长：A 保留段的尾 1 秒循环铺满中间段。
+    """
+    a_path = pkg.get("a_path") or ""
+    b_path = pkg.get("b_path") or ""
+    extend = pkg.get("mode") == "extend" or not b_path
+    mid_sec = max(0.1, float(mid_sec))
+
+    if pkg.get("src_path") and pkg.get("hole_t0") is not None:
+        src = pkg["src_path"]
+        if not _has_audio(src):
+            return None
+        t0 = float(pkg.get("hole_t0") or 0.0)
+        t1 = float(pkg.get("hole_t1") or t0 + mid_sec)
+        af = ("atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS,"
+              "apad=whole_dur=%.6f" % (t0, t1, mid_sec))
+        _run([FFMPEG, "-y", "-v", "error", "-i", src, "-vn", "-ac", "2", "-ar", "48000",
+              "-af", af, dst_wav])
+        return dst_wav
+
+    if not _has_audio(a_path):
+        return None
+    a_dur = _audio_duration(a_path)
+    a_fps = float(pkg.get("a_fps") or 0) or 0.0
+    a_keep = int(pkg.get("a_keep") or 0)
+    a_keep_sec = (a_keep / a_fps) if a_fps > 0 else a_dur
+    a_keep_sec = min(a_keep_sec, a_dur)
+    tail = min(1.0, a_keep_sec)
+    if extend:
+        tail_start = max(0.0, a_keep_sec - tail)
+        _run([FFMPEG, "-y", "-v", "error", "-i", a_path, "-vn", "-ac", "2", "-ar", "48000",
+              "-af", "atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS,"
+                     "aloop=loop=-1:size=2147483647,apad=whole_dur=%.6f,atrim=0:%.6f"
+                     % (tail_start, a_keep_sec, mid_sec, mid_sec),
+              dst_wav])
+        return dst_wav
+
+    if not _has_audio(b_path):
+        return None
+    b_dur = _audio_duration(b_path)
+    b_fps = float(pkg.get("b_fps") or 0) or 0.0
+    b_drop = int(pkg.get("b_drop") or 0)
+    b_head0 = (b_drop / b_fps) if b_fps > 0 else 0.0
+    head = min(1.0, max(0.0, b_dur - b_head0))
+    af = ("[0:a]atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS[at];"
+          "[1:a]atrim=start=%.6f:end=%.6f,asetpts=PTS-STARTPTS[bh];"
+          "[at][bh]acrossfade=d=0.25:c1=tri:c2=tri,apad=whole_dur=%.6f,atrim=0:%.6f[aout]"
+          % (max(0.0, a_keep_sec - tail), a_keep_sec, b_head0, b_head0 + head, mid_sec, mid_sec))
+    _run([FFMPEG, "-y", "-v", "error", "-i", a_path, "-i", b_path,
+          "-vn", "-ac", "2", "-ar", "48000", "-filter_complex", af,
+          "-map", "[aout]", dst_wav])
+    return dst_wav
+
+
+class TelaSegSize:
+    """段参数：时长秒 + 引导帧数 → 宽 / 高 / 中间段总帧数 / 段参数包。
+
+    宽高不再手填：接了「源视频」就自动读它的宽高；没接才兜底 544×960。
     单独成节点是为了避开「宽高又回给段参数」的环，也省得同一份数字填两遍。
     """
 
@@ -83,17 +150,18 @@ class TelaSegSize:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "横竖屏": (list(RATIOS.keys()), {"default": "9:16 竖屏"}),
-                "百万像素": ("FLOAT", {"default": 0.52, "min": 0.05, "max": 2.0, "step": 0.01,
-                                  "tooltip": "0.52 ≈ 544×960 竖屏；1.0 ≈ 768×1360 竖屏"}),
-                "中间段有效时长秒": ("FLOAT", {"default": 4.0, "min": 0.2, "max": 200.0, "step": 0.1,
-                                        "tooltip": "中间段在成片里实际占几秒。Tela 出片固定 24fps，"
-                                                   "成片帧率跟源（源 30 就 30），生成段会自动补到源帧率。"}),
+                "中间段有效时长秒": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 200.0, "step": 0.1,
+                                        "tooltip": "中间段在成片里实际占几秒。填 0 = 时长由「长视频按秒切」的"
+                                                   "结束点−起始点决定；填了正数就用这个时长，切点自动跟着走。"}),
                 "首尾引导帧数": ("INT", {"default": 5, "min": 1, "max": 40, "step": 1,
                                    "tooltip": "每边钉几帧的默认值。1 = 走首尾帧锁，≥2 = 多帧钉"}),
                 "成片帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
-                                  "tooltip": "0 = 跟源片帧率（源 30 就 30、源 24 就 24、源 10 就 10）。"
-                                             "填了数才强制，填的和源不一致时 A/B 自动转成这个帧率。"}),
+                                "tooltip": "0 = 跟源片帧率（源 30 就 30、源 24 就 24、源 10 就 10）。"
+                                           "填了数才强制，填的和源不一致时 A/B 自动转成这个帧率。"}),
+            },
+            "optional": {
+                "源视频": ("VIDEO", {"tooltip": "接上一段/前段素材，宽高自动从它读取，不用再选比例或百万像素。"
+                                          "不接时兜底 544×960。"}),
             },
         }
 
@@ -102,20 +170,41 @@ class TelaSegSize:
     FUNCTION = "calc"
     CATEGORY = "MiniMax H3 / TelaBridge"
 
-    def calc(self, 横竖屏, 百万像素, 中间段有效时长秒, 首尾引导帧数, 成片帧率=0):
-        w, h = calc_size(横竖屏, 百万像素)
+    def calc(self, 中间段有效时长秒, 首尾引导帧数, 成片帧率=0, 源视频=None):
+        w, h = 0, 0
+        src_note = "兜底 544×960（没接源视频）"
+        if 源视频 is not None:
+            vp = video_path(源视频, "源视频")
+            if vp and os.path.isfile(vp):
+                _, pw, ph = probe_video(vp)
+                if pw > 0 and ph > 0:
+                    w, h = pw, ph
+                    src_note = "源视频 %d×%d" % (pw, ph)
+        if not w or not h:
+            w, h = 544, 960
+        w, h = _snap32(w), _snap32(h)
+
         n_guide = snap_guide(首尾引导帧数)
-        sec = max(0.2, float(中间段有效时长秒))
-        total = snap_len(int(round(sec * 24)) + 2 * n_guide)
-        if total < 2 * n_guide + 1:
+        sec_cfg = float(中间段有效时长秒 or 0)
+        auto_sec = sec_cfg <= 0.0
+        if auto_sec:
+            # 时长 0 = 切点模式：真正时长由「长视频按秒切」的起止点决定，这里先给个占位帧数
+            sec = 0.0
             total = snap_len(2 * n_guide + 18)
+        else:
+            sec = sec_cfg
+            total = snap_len(int(round(sec * ENGINE_FPS)) + 2 * n_guide)
+            if total < 2 * n_guide + 1:
+                total = snap_len(2 * n_guide + 18)
         total = min(total, 3600)
         out_fps = int(成片帧率 or 0)
         fps_note = "跟源" if out_fps <= 0 else "%dfps" % out_fps
-        note = ("%d×%d（%.2f 百万像素）｜生成 %d 帧 = %.2f 秒｜头 %d + 新内容 %d（%.2f 秒）+ 尾 %d｜成片 %s"
-                % (w, h, (w * h) / 1e6, total, total / 24.0, n_guide,
-                   total - 2 * n_guide, (total - 2 * n_guide) / 24.0, n_guide, fps_note))
-        seg = {"total": total, "n_guide": n_guide, "sec": sec, "w": w, "h": h, "out_fps": out_fps}
+        sec_note = "时长 0 = 切点决定" if auto_sec else "时长 %.2f 秒" % sec
+        note = ("%d×%d（%s）｜%s｜生成 %d 帧 = %.2f 秒｜头 %d + 新内容 %d（%.2f 秒）+ 尾 %d｜成片 %s"
+                % (w, h, src_note, sec_note, total, total / ENGINE_FPS, n_guide,
+                   total - 2 * n_guide, (total - 2 * n_guide) / ENGINE_FPS, n_guide, fps_note))
+        seg = {"total": total, "n_guide": n_guide, "sec": sec, "auto_sec": auto_sec,
+               "w": w, "h": h, "out_fps": out_fps}
         return (w, h, total, seg, note)
 
 
@@ -140,6 +229,13 @@ class TelaConcat:
                 "生成分段演示": ("BOOLEAN", {"default": False,
                                       "tooltip": "关着就只出干净的成片。打开会另存一条 *_分段演示.mp4，"
                                                  "左上角标 A / MID / B 供对位，别当成品用"}),
+                "前后段音频": (["沿用原片音频", "静音"], {"tooltip": "A、B 两段保留各自原片音轨；选「静音」则把这两段的声音去掉"}),
+                "中间段音频": (["模型生成音频（对口型）", "静音", "沿用原片音频"],
+                          {"tooltip": "新生成的中间段用哪条声音：\n"
+                                     "· 模型生成音频（对口型）= 用采样器输出的 AUDIO，人声和中间段口型对齐（推荐）\n"
+                                     "· 静音 = 中间段不要声音\n"
+                                     "· 沿用原片音频 = 长视频模式从源片挖洞时间窗截音轨；两段模式取 A 尾+B 头拼接"
+                                     "（背景音可用，人声不会和新口型对齐）"}),
             },
             "optional": {
                 "audio": ("AUDIO",),
@@ -160,6 +256,14 @@ class TelaConcat:
         b_n = int(pkg.get("b_n") or 0)
         n_guide = pkg["n_guide"]
         extend = pkg.get("mode") == "extend" or not b_path
+        a_drop = int(pkg.get("a_drop") or 0)
+        b_drop = int(pkg.get("b_drop") or 0)
+        a_keep = int(pkg.get("a_keep") or a_n)
+        b_keep = int(pkg.get("b_keep") or b_n)
+        a_fps = float(pkg.get("a_fps") or 0) or probe_fps(a_path) or 24.0
+        b_fps = float(pkg.get("b_fps") or 0) or (probe_fps(b_path) if b_path else 24.0)
+        a_keep = max(0, min(a_keep, a_n))
+        b_keep = max(0, min(b_keep, b_n))
         if extend:
             b_n = 0
         sub = (kw.get("输出文件夹") or "telabridge").strip().strip("/\\") or "telabridge"
@@ -167,6 +271,9 @@ class TelaConcat:
         stamp = time.strftime("%Y%m%d_%H%M%S")
         name = ("%s_%s" % (base, stamp)) if base else ("bridge_%s" % stamp)
         audio = kw.get("audio")
+        ab_audio = kw.get("前后段音频", "沿用原片音频")
+        mid_mode = kw.get("中间段音频", "模型生成音频（对口型）")
+        keep_ab = ab_audio == "沿用原片音频"
         want_mid = bool(kw.get("保存中间段", True))
         want_demo = bool(kw.get("生成分段演示", False))
 
@@ -195,42 +302,71 @@ class TelaConcat:
             return os.path.join(d, "%05d.png")
 
         try:
-            H, W = int(images.shape[1]), int(images.shape[2])
+            H0, W0 = int(images.shape[1]), int(images.shape[2])
+            # 成片画布以 A 段（第一段素材）的原生宽高为准；探不到才退回中间段生成尺寸。
+            try:
+                _, aw, ah = probe_video(a_path)
+            except Exception:
+                aw, ah = 0, 0
+            W, H = (aw, ah) if aw > 0 and ah > 0 else (W0, H0)
             mid = images[head:total - tail]
-            print("[TelaConcat] images=%d 帧  head=%d tail=%d 中间段留下 %d 帧（%.2f 秒）成片 %g fps"
-                  % (total, head, tail, mid.shape[0], mid.shape[0] / 24.0, fps), flush=True)
+            print("[TelaConcat] images=%d 帧  head=%d tail=%d 中间段留下 %d 帧（%.2f 秒，引擎 %gfps）成片 %g fps 画布 %d×%d"
+                  % (total, head, tail, mid.shape[0], mid.shape[0] / ENGINE_FPS, ENGINE_FPS, fps, W, H), flush=True)
 
-            wav_path = None
+            model_wav = None
             if audio is not None:
-                wav_path = os.path.join(tmp, "full.wav")
-                _write_wav(wav_path, audio["waveform"], audio["sample_rate"])
+                model_wav = os.path.join(tmp, "full.wav")
+                _write_wav(model_wav, audio["waveform"], audio["sample_rate"])
 
-            def encode(pattern, dst, keep_sec, skip_sec=None, interp=False):
-                cmd = [FFMPEG, "-y", "-v", "error", "-framerate", "24", "-i", pattern]
-                if wav_path:
+            # 中间段声音来源：模型生成(对口型) / 静音 / 沿用原片
+            mid_wav = None
+            mid_skip = None
+            if mid_mode == "模型生成音频（对口型）":
+                mid_wav = model_wav
+                mid_skip = head / ENGINE_FPS
+            elif mid_mode == "沿用原片音频":
+                orig = os.path.join(tmp, "orig_mid.wav")
+                try:
+                    mid_wav = _build_orig_middle_audio(pkg, mid.shape[0] / ENGINE_FPS, orig)
+                except Exception as e:
+                    print("[TelaConcat] 沿用原片音频失败，中间段静音：%s" % e)
+                    mid_wav = None
+
+            def encode(pattern, dst, keep_sec, wav=None, skip_sec=None, interp=False, canvas=False):
+                cmd = [FFMPEG, "-y", "-v", "error", "-framerate", str(int(ENGINE_FPS)), "-i", pattern]
+                if wav:
                     if skip_sec is not None:
-                        cmd += ["-ss", "%.5f" % skip_sec, "-t", "%.5f" % keep_sec, "-i", wav_path]
+                        cmd += ["-ss", "%.5f" % skip_sec, "-t", "%.5f" % keep_sec, "-i", wav]
                     else:
-                        cmd += ["-t", "%.5f" % keep_sec, "-i", wav_path]
-                vf = "scale=%d:%d,setsar=1,format=yuv420p" % (W, H)
-                if interp and fps > 24.05:
-                    # 24 → 高帧率：用运动插值补帧，别用 -r（那是重复帧，每 4~5 帧顿一下）
+                        cmd += ["-t", "%.5f" % keep_sec, "-i", wav]
+                else:
+                    # 静音也铺一条立体声音轨，保持三段流结构一致，避免 concat 流不一致
+                    cmd += ["-f", "lavfi", "-i",
+                            "anullsrc=channel_layout=stereo:sample_rate=48000"]
+                if canvas:
+                    vf = ("scale=%d:%d:force_original_aspect_ratio=decrease,"
+                          "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p" % (W, H, W, H))
+                else:
+                    vf = "scale=%d:%d,setsar=1,format=yuv420p" % (W0, H0)
+                if interp and fps > ENGINE_FPS + 0.05:
+                    # 引擎 24 → 高帧率：用运动插值补帧，别用 -r（那是重复帧，每 4~5 帧顿一下）
                     vf += (",minterpolate=fps=%.6f:mi_mode=mci:mc_mode=aobmc"
                            ":me_mode=bidir:vsbmc=1" % fps)
                 cmd += ["-vf", vf, "-r", "%.6f" % fps, "-fps_mode", "cfr"]
-                if wav_path:
+                if wav:
                     # 音频比画面短时补静音，别用 -shortest：那样音频短一截就会把画面也砍掉
                     cmd += ["-af", "apad", "-c:a", "aac", "-b:a", "192k", "-ac", "2"]
                 else:
-                    cmd += ["-an"]
+                    cmd += ["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-shortest"]
                 cmd += ["-t", "%.5f" % keep_sec]
                 cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "medium", dst]
                 _run(cmd)
 
             mid_mp4 = os.path.join(tmp, "mid.mp4")
-            encode(dump(mid, "mid"), mid_mp4, mid.shape[0] / 24.0, head / 24.0, interp=True)
+            encode(dump(mid, "mid"), mid_mp4, mid.shape[0] / ENGINE_FPS,
+                   wav=mid_wav, skip_sec=mid_skip, interp=True, canvas=True)
 
-            def norm(src, dst):
+            def norm(src, dst, keep_audio, start_sec=0.0, end_sec=None):
                 sfps = probe_fps(src)
                 vf = ("scale=%d:%d:force_original_aspect_ratio=decrease,"
                       "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p" % (W, H, W, H))
@@ -238,19 +374,34 @@ class TelaConcat:
                     # A/B 是原生的低帧率，目标更高时补帧，别用 -r（重复帧会顿）
                     vf += (",minterpolate=fps=%.6f:mi_mode=mci:mc_mode=aobmc"
                            ":me_mode=bidir:vsbmc=1" % fps)
-                _run([FFMPEG, "-y", "-v", "error", "-i", src,
-                      "-vf", vf,
-                      "-r", "%.6f" % fps, "-fps_mode", "cfr",
-                      "-c:v", "libx264", "-crf", "16",
-                      "-c:a", "aac", "-b:a", "192k", "-ac", "2",
-                      dst])
+                use_src_audio = bool(keep_audio and _has_audio(src))
+                cmd = [FFMPEG, "-y", "-v", "error", "-i", src]
+                if start_sec and start_sec > 0:
+                    cmd += ["-ss", "%.5f" % start_sec]
+                if end_sec is not None:
+                    cmd += ["-t", "%.5f" % max(0.0, end_sec - start_sec)]
+                if not use_src_audio:
+                    cmd += ["-f", "lavfi", "-i",
+                            "anullsrc=channel_layout=stereo:sample_rate=48000"]
+                cmd += ["-vf", vf,
+                        "-r", "%.6f" % fps, "-fps_mode", "cfr",
+                        "-c:v", "libx264", "-crf", "16"]
+                if use_src_audio:
+                    cmd += ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+                else:
+                    cmd += ["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-shortest"]
+                cmd += [dst]
+                _run(cmd)
 
+            a_keep_sec = a_keep / a_fps if a_fps > 0 else None
             a_mp4 = os.path.join(tmp, "a.mp4")
-            norm(a_path, a_mp4)
+            norm(a_path, a_mp4, keep_ab, start_sec=0.0, end_sec=a_keep_sec)
             parts = [a_mp4, mid_mp4]
             if not extend:
                 b_mp4 = os.path.join(tmp, "b.mp4")
-                norm(b_path, b_mp4)
+                b_head_sec = b_drop / b_fps if b_fps > 0 else 0.0
+                b_end_sec = b_n / b_fps if b_fps > 0 else None
+                norm(b_path, b_mp4, keep_ab, start_sec=b_head_sec, end_sec=b_end_sec)
                 parts.append(b_mp4)
 
             lst = os.path.join(tmp, "list.txt")
@@ -269,17 +420,15 @@ class TelaConcat:
             mid_raw_out = ""
             if want_mid:
                 mid_raw_out = os.path.join(out_root, name + "_中间段原片.mp4")
-                encode(dump(images, "raw"), mid_raw_out, total / 24.0, interp=True)
+                encode(dump(images, "raw"), mid_raw_out, total / ENGINE_FPS, interp=True)
                 import shutil as _sh
                 _sh.copyfile(mid_mp4, os.path.join(out_root, name + "_中间段掐帧.mp4"))
 
             demo = ""
             if want_demo:
-                a_fps = probe_fps(a_path) or 24.0
-                b_fps = (probe_fps(b_path) or 24.0) if b_path else 24.0
-                a_sec = a_n / a_fps
-                mid_sec = mid.shape[0] / 24.0
-                b_sec = b_n / b_fps if b_n else 0.0
+                a_sec = a_keep / a_fps if a_fps > 0 else 0.0
+                mid_sec = mid.shape[0] / ENGINE_FPS
+                b_sec = b_keep / b_fps if b_fps > 0 and b_n else 0.0
                 # 标注按帧号画，成片帧率不是 24 时用秒换算
                 span24 = [(0.0, a_sec, "A"), (a_sec, a_sec + mid_sec, "MID")]
                 if not extend:
@@ -304,22 +453,26 @@ class TelaConcat:
             others = " / ".join(x for x in (os.path.basename(mid_raw_out) if mid_raw_out else "",
                                             os.path.basename(demo) if demo else "") if x) or "无"
             fps_hint = ""
+            audio_note = "音频：前后段=%s｜中间段=%s" % (
+                "沿用原片" if keep_ab else "静音", mid_mode)
+            if mid_mode == "模型生成音频（对口型）" and model_wav is None:
+                audio_note += "（采样器未接 AUDIO，中间段静音）"
             if extend:
                 report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 延长内容 %d 帧（%.2f 秒），尾部不锁\n"
                           "中间段生成 %d 帧，掐掉开头 %d 帧\n"
-                          "其他文件：%s"
+                          "%s\n其他文件：%s"
                           % (os.path.basename(final), info, int(info) / fps, fps,
-                             a_n, mid.shape[0], mid.shape[0] / 24.0,
-                             total, n_guide, others) + fps_hint)
+                             a_keep, mid.shape[0], mid.shape[0] / ENGINE_FPS,
+                             total, n_guide, audio_note, others) + fps_hint)
             else:
                 report = ("成片 %s  %s 帧（%.2f 秒，%.0ffps）\n"
                           "A %d 帧 + 中间段新内容 %d 帧（%.2f 秒）+ B %d 帧\n"
                           "中间段生成 %d 帧，掐掉头尾各 %d 帧\n"
-                          "其他文件：%s"
+                          "%s\n其他文件：%s"
                           % (os.path.basename(final), info, int(info) / fps, fps,
-                             a_n, mid.shape[0], mid.shape[0] / 24.0, b_n,
-                             total, n_guide, others) + fps_hint)
+                             a_keep, mid.shape[0], mid.shape[0] / ENGINE_FPS, b_keep,
+                             total, n_guide, audio_note, others) + fps_hint)
             ui = {"images": [{"filename": os.path.basename(final),
                               "subfolder": sub, "type": "output"}],
                   "animated": (True,)}

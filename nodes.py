@@ -35,6 +35,9 @@ def _find_bin(name):
 FFMPEG = _find_bin("ffmpeg")
 FFPROBE = _find_bin("ffprobe")
 
+# 引擎内部时间线固定 24fps；A/B 帧↔秒按各自源帧率。
+ENGINE_FPS = 24.0
+
 
 def _run(cmd):
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -160,17 +163,21 @@ class TelaBridgePins:
         seg = 段参数包 or {}
         if "total" not in seg:
             raise RuntimeError("段参数包是空的，把「段参数」节点的段参数包接进来。")
-        宽度 = int(seg["w"])
-        高度 = int(seg["h"])
-        中间段帧数 = int(seg["total"])
         split = kw.get("分割包") or {}
         if split.get("a_path") and split.get("b_path"):
+            # 分割包回写了按切点修正后的段参数（时长=0 时由起止点算出帧数），以它为准
+            for k in ("total", "w", "h", "n_guide"):
+                if k in split and split[k] is not None:
+                    seg[k] = split[k]
             a_path, b_path = split["a_path"], split["b_path"]
             source = "长视频分割"
         else:
             a_path = video_path(kw.get("前段视频"), "前段视频")
             b_path = video_path(kw.get("后段视频"), "后段视频")
             source = "两条现成视频" if b_path else "只有前段，往后延长"
+        宽度 = int(seg["w"])
+        高度 = int(seg["h"])
+        中间段帧数 = int(seg["total"])
         if not a_path:
             raise RuntimeError("前段视频没接：要么接「分割包」，要么用 LoadVideo 选前段视频。")
 
@@ -214,14 +221,17 @@ class TelaBridgePins:
                 pins = tuple((i, a_img[i:i + 1]) for i in range(n))
                 first_img, last_img = None, None
                 mode = "单段延长·开头钉 %d 帧（尾部不锁）" % n
+            a_sec = a_n / a_fps if a_fps > 0 else 0.0
             report = (
                 "%s｜来源：%s\n"
-                "A：%s 共 %d 帧，取 %d-%d（%d 帧）→ 帧 0..%d\n"
+                "A：%s 共 %d 帧（%.2fs@%.2ffps），取 %d-%d（%d 帧）→ 帧 0..%d\n"
                 "B：没接，尾部不锁，模型自己往下续\n"
-                "中间段 %d 帧（%.2f 秒），掐掉开头 %d 帧后新增 %.2f 秒，成片 %.2f 秒"
+                "中间段 %d 帧（%.2f 秒，引擎 %gfps），掐掉开头 %d 帧后新增 %.2f 秒，成片 %.2f 秒"
                 % (mode, source,
-                   os.path.basename(a_path), a_n, a_start, a_start + n - 1, n, n - 1,
-                   total, total / 24.0, n, (total - n) / 24.0, (a_n + total - n) / 24.0)
+                   os.path.basename(a_path), a_n, a_sec, a_fps,
+                   a_start, a_start + n - 1, n, n - 1,
+                   total, total / ENGINE_FPS, ENGINE_FPS, n,
+                   (total - n) / ENGINE_FPS, a_sec + (total - n) / ENGINE_FPS)
             )
         else:
             b_img = to_tensor(load_frames(b_path, b_start, n), 宽度, 高度)
@@ -237,16 +247,20 @@ class TelaBridgePins:
                 pins += tuple((total - n + j, b_img[j:j + 1]) for j in range(n))
                 first_img, last_img = None, None
                 mode = "帧号钉（每边 %d 帧，共 %d 个）" % (n, len(pins))
+            a_sec = a_n / a_fps if a_fps > 0 else 0.0
+            b_sec = b_n / b_fps if b_fps > 0 else 0.0
             report = (
                 "%s｜来源：%s\n"
-                "A：%s 共 %d 帧，取 %d-%d（%d 帧）→ 帧 0..%d\n"
-                "B：%s 从第 %d 帧取 %d 帧 → 帧 %d..%d\n"
-                "中间段 %d 帧（%.2f 秒），成片新增 %.2f 秒，总时长 %.2f 秒"
+                "A：%s 共 %d 帧（%.2fs@%.2ffps），取 %d-%d（%d 帧）→ 帧 0..%d\n"
+                "B：%s 共 %d 帧（%.2fs@%.2ffps），从第 %d 帧取 %d 帧 → 帧 %d..%d\n"
+                "中间段 %d 帧（%.2f 秒，引擎 %gfps），成片新增 %.2f 秒，总时长 %.2f 秒"
                 % (mode, source,
-                   os.path.basename(a_path), a_n, a_start, a_start + n - 1, n, n - 1,
-                   os.path.basename(b_path), b_start, n, total - n, total - 1,
-                   total, total / 24.0,
-                   (total - 2 * n) / 24.0, (a_n + total - 2 * n + b_n) / 24.0)
+                   os.path.basename(a_path), a_n, a_sec, a_fps,
+                   a_start, a_start + n - 1, n, n - 1,
+                   os.path.basename(b_path), b_n, b_sec, b_fps,
+                   b_start, n, total - n, total - 1,
+                   total, total / ENGINE_FPS, ENGINE_FPS,
+                   (total - 2 * n) / ENGINE_FPS, a_sec + (total - 2 * n) / ENGINE_FPS + b_sec)
             )
 
         pkg = {"a_path": a_path, "b_path": b_path, "a_n": a_n, "b_n": b_n,

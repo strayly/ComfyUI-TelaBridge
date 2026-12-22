@@ -14,6 +14,7 @@ import numpy as np
 import folder_paths
 
 from .nodes import (FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path)
+from .base_nodes import snap_len, snap_guide, ENGINE_FPS
 
 
 def _video_out(path):
@@ -27,7 +28,7 @@ from .base_nodes import TelaConcat, TelaSegSize
 
 _SEG = {"TelaSegSize": TelaSegSize, "TelaConcat": TelaConcat}
 _SEG_NAMES = {
-    "TelaSegSize": "Tela 段参数（横竖屏 + 百万像素 + 秒数 → 宽高帧数）",
+    "TelaSegSize": "Tela 段参数（时长秒 + 引导帧数 → 宽高帧数；宽高自动跟源视频）",
     "TelaConcat": "Tela 桥接·拼接成片（A + 中间段 + B / 只有 A 时延长）",
 }
 
@@ -82,10 +83,13 @@ class TelaBridgeSplit:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "段参数包": ("H3SEG,TELASEG", {"tooltip": "接「段参数」，空洞长度就是它上面的中间段有效时长秒"}),
+                "段参数包": ("H3SEG,TELASEG", {"tooltip": "接「段参数」。时长填 0 时由下面的起止切点决定；填了正数就用段参数时长"}),
                 "长视频": ("VIDEO", {"tooltip": "接 LoadVideo 选完整那条片子，A 从 0 秒起，B 到结尾"}),
                 "中间段起点秒": ("FLOAT", {"default": 6.0, "min": 0.0, "max": 600.0, "step": 0.1,
                                      "tooltip": "中间段（要被重新生成的那块）从第几秒开始"}),
+                "中间段结束秒": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 600.0, "step": 0.1,
+                                     "tooltip": "中间段到第几秒结束。段参数时长=0 时，空洞长度 = 结束−起点；"
+                                                "段参数填了时长，这里填 0 即可（结束点自动跟起点+时长）"}),
             },
             "optional": {
                 "输出文件夹": ("STRING", {"default": "_split",
@@ -95,12 +99,13 @@ class TelaBridgeSplit:
             },
         }
 
-    RETURN_TYPES = ("TELASPLIT", "STRING")
-    RETURN_NAMES = ("分割包", "报告")
+    RETURN_TYPES = ("TELASPLIT", "INT", "STRING")
+    RETURN_NAMES = ("分割包", "中间段帧数", "报告")
     FUNCTION = "run"
     CATEGORY = "MiniMax H3 / TelaBridge"
 
-    def run(self, 段参数包, 长视频, 中间段起点秒=6.0, 输出文件夹="_split", 只演练=False):
+    def run(self, 段参数包, 长视频, 中间段起点秒=6.0, 中间段结束秒=0.0,
+            输出文件夹="_split", 只演练=False):
         seg = 段参数包 or {}
         if "total" not in seg:
             raise RuntimeError("段参数包是空的，把「段参数」的段参数包接进来。")
@@ -112,7 +117,6 @@ class TelaBridgeSplit:
         src_fps = probe_fps(src)
         n, sw, sh = probe_video(src)
         dur = n / src_fps if src_fps > 0 else 0.0
-        total = int(seg["total"])
         out_fps_cfg = int(seg.get("out_fps", 0) or 0)
         target_fps = float(out_fps_cfg) if out_fps_cfg > 0 else float(src_fps)
         target_fps = max(1.0, min(120.0, target_fps))
@@ -124,32 +128,57 @@ class TelaBridgeSplit:
             fps_note = "源 %.2ffps，A/B 原样切不转码\n" % src_fps
 
         t0 = max(0.0, float(中间段起点秒))
-        seg_sec = total / 24.0
-        t1 = t0 + seg_sec
+        t1_cfg = float(中间段结束秒 or 0)
+        sec_cfg = float(seg.get("sec", 0) or 0)
+        auto_sec = bool(seg.get("auto_sec", sec_cfg <= 0.0))
+        if auto_sec:
+            # 段参数时长=0：空洞长度 = 结束点 − 起始点
+            if t1_cfg <= t0:
+                raise RuntimeError("段参数时长=0（切点模式）下，「中间段结束秒」必须大于「中间段起点秒」。")
+            seg_sec = t1_cfg - t0
+            t1 = t1_cfg
+            sec_source = "切点决定（%.2f → %.2f）" % (t0, t1)
+        else:
+            seg_sec = sec_cfg
+            t1 = t0 + seg_sec
+            sec_source = "段参数填写 %.2f 秒" % seg_sec
+        if seg_sec <= 0:
+            raise RuntimeError("中间段时长为 0：要么在段参数填时长秒，要么把结束点挪到起点之后。")
+
+        n_guide = snap_guide(int(seg.get("n_guide", 5) or 5))
+        total = snap_len(int(round(seg_sec * ENGINE_FPS)) + 2 * n_guide)
+        if total < 2 * n_guide + 1:
+            total = snap_len(2 * n_guide + 18)
+        total = min(total, 3600)
+
         if t0 * target_fps < 1:
             raise RuntimeError("中间段起点 %.2f 秒太靠前，前段至少留 1 帧。" % t0)
         if t1 >= dur:
             raise RuntimeError(
                 "切点越界：长视频 %d 帧（%.2f 秒，%.2ffps），中间段从 %.2f 秒起、占 %.2f 秒，"
-                "后段就没了。把起点往前挪，或把「段参数」的时长调短。"
+                "后段就没了。把起点往前挪、结束点往前收，或把段参数时长调短。"
                 % (n, dur, src_fps, t0, seg_sec, total))
 
         a_frames = int(round(t0 * base_fps))
         b_frames = int(round((dur - t1) * base_fps))
+        seg_out = {**seg, "total": total, "sec": seg_sec, "n_guide": n_guide, "auto_sec": False}
         head = fps_note + (
             "源：%s  %d 帧（%.2f 秒，容器 %.2ffps）%d×%d\n"
             "前段 A：0 – %.2f 秒（%d 帧 @%g）\n"
-            "空洞  ：%.2f – %.2f 秒（Tela 生成 %d 帧 = %.2f 秒）← 这段交给 Tela 生成\n"
+            "空洞  ：%.2f – %.2f 秒（%s，Tela 生成 %d 帧 = %.2f 秒）← 这段交给 Tela 生成\n"
             "后段 B：%.2f – %.2f 秒（%d 帧 @%g）\n"
             % (os.path.basename(src), n, dur, src_fps, sw, sh,
                t0, a_frames, base_fps,
-               t0, t1, total, seg_sec,
+               t0, t1, sec_source, total, seg_sec,
                t1, dur, b_frames, base_fps)
         )
         if 只演练:
             return ({"a_path": "", "b_path": "", "src_fps": src_fps,
                      "out_fps": int(seg.get("out_fps", 0) or 0),
+                     "seg": seg_out, "total": total, "w": seg.get("w"), "h": seg.get("h"),
+                     "n_guide": n_guide,
                      "report": head + "（只演练，没有切文件）"},
+                    total,
                     head + "（只演练，没有切文件）")
 
         sub = (输出文件夹 or "_split").strip().strip("/\\") or "_split"
@@ -167,7 +196,10 @@ class TelaBridgeSplit:
             os.path.basename(a_dst), os.path.basename(b_dst), "保留" if audio else "源无音轨")
         print("[TelaBridgeSplit]\n" + report)
         return ({"a_path": a_dst, "b_path": b_dst, "report": report,
-                 "src_fps": src_fps, "out_fps": int(seg.get("out_fps", 0) or 0)}, report)
+                 "src_fps": src_fps, "out_fps": int(seg.get("out_fps", 0) or 0),
+                 "seg": seg_out, "total": total, "w": seg.get("w"), "h": seg.get("h"),
+                 "n_guide": n_guide},
+                total, report)
 
 
 class TelaSaveVideo:

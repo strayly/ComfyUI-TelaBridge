@@ -16,7 +16,42 @@
       "flags": {},
       "order": 5,
       "mode": 0,
-      "inputs": [],
+      "inputs": [
+        {
+          "localized_name": "中间段有效时长秒",
+          "name": "中间段有效时长秒",
+          "type": "FLOAT",
+          "widget": {
+            "name": "中间段有效时长秒"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "首尾引导帧数",
+          "name": "首尾引导帧数",
+          "type": "INT",
+          "widget": {
+            "name": "首尾引导帧数"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "成片帧率",
+          "name": "成片帧率",
+          "type": "INT",
+          "widget": {
+            "name": "成片帧率"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "源视频",
+          "name": "源视频",
+          "shape": 7,
+          "type": "VIDEO",
+          "link": null
+        }
+      ],
       "outputs": [
         {
           "name": "宽度",
@@ -59,13 +94,16 @@
         "Node name for S&R": "TelaSegSize"
       },
       "widgets_values": [
-        "9:16 竖屏",
-        0.52,
-        12.0,
+        12,
         1,
         0
       ],
-      "title": "① 段参数：横竖屏 + 百万像素 + 总时长秒（分窗时秒数就是成片长度）"
+      "title": "① 段参数：时长秒 + 引导帧数（分窗时长；宽高兜底 544×960）",
+      "widgets_values_named": {
+        "中间段有效时长秒": 12,
+        "首尾引导帧数": 1,
+        "成片帧率": 0
+      }
     },
     {
       "id": 1,

@@ -26,13 +26,22 @@ Top row: 5 pins per side — walk, grab the handlebar, swing the leg over the fr
 
 ---
 
-## The six nodes
+## Nodes
 
 All under `MiniMax H3 / TelaBridge`. This package is self-contained; ComfyUI-H3Bridge is not required.
 
+### Integrated nodes (use these in new workflows)
+
 | Node | What it does |
 |---|---|
-| `TelaSegSize` | Aspect + megapixels + seconds → width / height / segment length / param bag. The only place you enter those numbers |
+| `TelaBridgeLongSegment` | One long clip: start/end seconds, regenerate duration, guide frames, fps all on one node. Cuts A/B by the cut points and outputs frame pins, bridge bag and first/last frames directly |
+| `TelaBridgeTwoClip` | Two ready clips: A tail drop seconds (discard that many seconds from the end, default 0), B head drop seconds (discard that many seconds from the head, default 0), plus duration / guide frames / fps. Leave B empty to extend |
+
+### Legacy nodes (kept for old workflows)
+
+| Node | What it does |
+|---|---|
+| `TelaSegSize` | Seconds + guide frames → width / height / segment length / param bag |
 | `TelaBridgePins` | Reads A's tail and B's head, numbers them into Frame Pins. No B → extension mode |
 | `TelaBridgeSplit` | For one long clip: cut out a hole at a given second, output the before/after parts |
 | `TelaConcat` | Drops the duplicated head/tail frames, concats the result, plays it right on the node |
@@ -40,6 +49,13 @@ All under `MiniMax H3 / TelaBridge`. This package is self-contained; ComfyUI-H3B
 | `TelaActorPack` | Packs a refmod shard directory (`p1..p8.safetensors`) into a single Persona Pack |
 
 Width, height, segment length and hole duration all travel down one wire from the segment node. All three video inputs are `LoadVideo` pickers — no typing file paths.
+
+> **Video inputs come only from LoadVideo wires**: the integrated nodes no longer expose file dropdowns. Long / front / back clips are attached through standalone `LoadVideo` upload/preview nodes; a missing wire raises an explicit "wire the LoadVideo" error.
+>
+> **Per-segment audio (`TelaConcat`)**:
+> - **A/B audio**: keep the original audio of each source clip, or mute both.
+> - **Middle-segment audio**: `model-generated audio (lip-synced)` (default, uses the sampler's AUDIO so the voice matches the new middle lips) / `mute` / `keep original audio` (long-hole mode cuts the source window; two-clip mode splices A tail + B head with a fade). Background carries over, but original voice will not match the new lip movement.
+> - Voice and background are mixed in one track; this node does not separate them. To swap music while keeping speech, run vocal separation (UVR / Demucs) externally first.
 
 ---
 
