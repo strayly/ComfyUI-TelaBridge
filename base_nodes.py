@@ -355,7 +355,10 @@ class TelaConcat:
                 cmd += ["-vf", vf, "-r", "%.6f" % fps, "-fps_mode", "cfr"]
                 if wav:
                     # 音频比画面短时补静音，别用 -shortest：那样音频短一截就会把画面也砍掉
-                    cmd += ["-af", "apad", "-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+                    # 统一重采样到 48kHz 立体声：三段采样率混装（源片可能 32k/44.1k，静音轨 48k）
+                    # 进 concat 会让后段音轨错位，必须在分段阶段就拉齐。
+                    cmd += ["-af", "aresample=48000,aformat=channel_layouts=stereo,apad",
+                            "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-ac", "2"]
                 else:
                     cmd += ["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-shortest"]
                 cmd += ["-t", "%.5f" % keep_sec]
@@ -375,6 +378,13 @@ class TelaConcat:
                     vf += (",minterpolate=fps=%.6f:mi_mode=mci:mc_mode=aobmc"
                            ":me_mode=bidir:vsbmc=1" % fps)
                 use_src_audio = bool(keep_audio and _has_audio(src))
+                # 这一段的实际长度：apad 是无限补静音，必须显式给 -t 收口，
+                # 否则画面走完 ffmpeg 还在编码，节点直接卡死。
+                n_src, _, _ = probe_video(src)
+                _start = start_sec or 0.0
+                seg_dur = max(0.04, (n_src / sfps if sfps > 0 else 0.0) - _start)
+                if end_sec is not None:
+                    seg_dur = max(0.04, min(seg_dur, end_sec - _start))
                 cmd = [FFMPEG, "-y", "-v", "error", "-i", src]
                 if start_sec and start_sec > 0:
                     cmd += ["-ss", "%.5f" % start_sec]
@@ -387,7 +397,11 @@ class TelaConcat:
                         "-r", "%.6f" % fps, "-fps_mode", "cfr",
                         "-c:v", "libx264", "-crf", "16"]
                 if use_src_audio:
-                    cmd += ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+                    # 沿用原片音轨：统一重采样到 48kHz 立体声并补静音，和静音轨/中间段采样率对齐；
+                    # -t 把 apad 的无限静音截到本段长度，别让节点卡在那儿一直编码。
+                    cmd += ["-af", "aresample=48000,aformat=channel_layouts=stereo,apad",
+                            "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+                            "-t", "%.5f" % seg_dur]
                 else:
                     cmd += ["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-shortest"]
                 cmd += [dst]
@@ -413,6 +427,7 @@ class TelaConcat:
             # 最后一条也重编码，把三段的时间戳彻底拉齐（copy 拼接偶发段间空隙，播放会顿）
             _run([FFMPEG, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst,
                   "-vf", "setsar=1,format=yuv420p", "-r", "%.6f" % fps, "-fps_mode", "cfr",
+                  "-af", "aresample=48000,aformat=channel_layouts=stereo", "-ar", "48000",
                   "-c:v", "libx264", "-crf", "16", "-preset", "medium",
                   "-c:a", "aac", "-b:a", "192k", "-ac", "2",
                   "-movflags", "+faststart", final])
