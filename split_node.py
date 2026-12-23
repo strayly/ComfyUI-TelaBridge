@@ -13,7 +13,8 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import (FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path)
+from .nodes import (FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path,
+                    _require_local_file, safe_subdir, safe_name, output_dir)
 from .base_nodes import snap_len, snap_guide, ENGINE_FPS
 
 
@@ -37,6 +38,7 @@ _SEG_NAMES = {
 
 
 def _has_audio(path):
+    path = _require_local_file(path, "视频")
     out = _run([FFPROBE, "-v", "error", "-select_streams", "a",
                 "-show_entries", "stream=index", "-of", "csv=p=0", path]).decode().strip()
     return bool(out)
@@ -181,9 +183,8 @@ class TelaBridgeSplit:
                     total,
                     head + "（只演练，没有切文件）")
 
-        sub = (输出文件夹 or "_split").strip().strip("/\\") or "_split"
-        out_root = os.path.join(folder_paths.get_output_directory(), sub)
-        os.makedirs(out_root, exist_ok=True)
+        sub = safe_subdir(输出文件夹, "_split")
+        out_root = output_dir(sub, "_split")
         base = os.path.splitext(os.path.basename(src))[0]
         stamp = time.strftime("%Y%m%d_%H%M%S")
         a_dst = os.path.join(out_root, "%s_A_%s.mp4" % (base, stamp))
@@ -234,12 +235,11 @@ class TelaSaveVideo:
         H, W = int(images.shape[1]), int(images.shape[2])
         fps = float(帧率 or 24)
         fps = max(1.0, min(120.0, fps))
-        sub = (输出文件夹 or "telabridge").strip().strip("/\\") or "telabridge"
-        base = (文件名 or "").strip().strip("/\\")
+        sub = safe_subdir(输出文件夹, "telabridge")
+        base = safe_name(文件名, "")
         stamp = time.strftime("%Y%m%d_%H%M%S")
         name = ("%s_%s" % (base, stamp)) if base else ("video_%s" % stamp)
-        out_root = os.path.join(folder_paths.get_output_directory(), sub)
-        os.makedirs(out_root, exist_ok=True)
+        out_root = output_dir(sub, "telabridge")
         dst = os.path.join(out_root, name + ".mp4")
 
         tmp = tempfile.mkdtemp(prefix="_telasave_", dir=out_root)

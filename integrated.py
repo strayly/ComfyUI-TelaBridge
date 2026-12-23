@@ -13,7 +13,8 @@ import os
 
 import folder_paths
 
-from .nodes import (probe_video, probe_fps, video_path, load_frames, to_tensor)
+from .nodes import (probe_video, probe_fps, video_path, load_frames, to_tensor,
+                    safe_subdir, safe_name, output_dir)
 from .base_nodes import snap_len, snap_guide, _snap32
 from .split_node import cut_frames, _has_audio
 
@@ -244,10 +245,9 @@ class TelaBridgeLongSegment:
             return (w, h, total, seg, split_pkg, (), {}, None, None, drill)
 
         import time
-        sub = (输出文件夹 or "_split").strip().strip("/\\") or "_split"
-        out_root = os.path.join(folder_paths.get_output_directory(), sub)
-        os.makedirs(out_root, exist_ok=True)
-        base = os.path.splitext(os.path.basename(src))[0]
+        sub = safe_subdir(输出文件夹, "_split")
+        out_root = output_dir(sub, "_split")
+        base = safe_name(os.path.splitext(os.path.basename(src))[0], "video")
         stamp = time.strftime("%Y%m%d_%H%M%S")
         a_dst = os.path.join(out_root, "%s_A_%s.mp4" % (base, stamp))
         b_dst = os.path.join(out_root, "%s_B_%s.mp4" % (base, stamp))

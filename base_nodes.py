@@ -16,7 +16,8 @@ import numpy as np
 
 import folder_paths
 
-from .nodes import FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path
+from .nodes import (FFMPEG, FFPROBE, _run, probe_fps, probe_video, video_path,
+                    safe_subdir, safe_name, output_dir)
 
 def _snap32(v):
     """宽高吸附到 32 的倍数（H3 latent 按 16/32 切块）。"""
@@ -266,8 +267,8 @@ class TelaConcat:
         b_keep = max(0, min(b_keep, b_n))
         if extend:
             b_n = 0
-        sub = (kw.get("输出文件夹") or "telabridge").strip().strip("/\\") or "telabridge"
-        base = (kw.get("文件名") or "").strip().strip("/\\")
+        sub = safe_subdir(kw.get("输出文件夹"), "telabridge")
+        base = safe_name(kw.get("文件名"), "")
         stamp = time.strftime("%Y%m%d_%H%M%S")
         name = ("%s_%s" % (base, stamp)) if base else ("bridge_%s" % stamp)
         audio = kw.get("audio")
@@ -287,8 +288,7 @@ class TelaConcat:
             raise RuntimeError("中间段只有 %d 帧，掐掉头尾各 %d 帧就空了。把中间段长度加大。"
                                % (total, n_guide))
 
-        out_root = os.path.join(folder_paths.get_output_directory(), sub)
-        os.makedirs(out_root, exist_ok=True)
+        out_root = output_dir(sub, "telabridge")
         tmp = tempfile.mkdtemp(prefix="_telabridge_", dir=out_root)
 
         from PIL import Image as PILImage

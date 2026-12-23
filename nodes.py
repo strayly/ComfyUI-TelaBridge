@@ -48,8 +48,7 @@ def _run(cmd):
 
 
 def probe_video(path):
-    if not os.path.isfile(path):
-        raise RuntimeError("视频不存在：%s" % path)
+    path = _require_local_file(path, "视频")
     out = _run([FFPROBE, "-v", "error", "-select_streams", "v:0",
                 "-show_entries", "stream=nb_frames,width,height,r_frame_rate,duration",
                 "-of", "default=noprint_wrappers=1", path]).decode("utf-8", "replace")
@@ -77,6 +76,7 @@ def probe_video(path):
 
 def probe_fps(path):
     """读源视频真实帧率。"""
+    path = _require_local_file(path, "视频")
     out = _run([FFPROBE, "-v", "error", "-select_streams", "v:0",
                 "-show_entries", "stream=r_frame_rate",
                 "-of", "default=noprint_wrappers=1:nokey=1", path]).decode("utf-8", "replace").strip()
@@ -114,17 +114,60 @@ def to_tensor(arr, width, height):
     return t.clamp(0.0, 1.0).permute(0, 2, 3, 1).contiguous()
 
 
+def _require_local_file(path, tag="视频"):
+    """只接受本地已存在的文件：挡掉 http://、rtsp://、concat: 之类能被 ffmpeg 拉网络的写法。"""
+    p = (path or "").strip().strip('"')
+    if not p:
+        raise RuntimeError("%s：路径是空的。" % tag)
+    if "://" in p or p.lower().startswith(("concat:", "subfile:", "cache:")):
+        raise RuntimeError("%s：只接受本地视频文件，不接受网络地址（%s）。" % (tag, p))
+    if not os.path.isfile(p):
+        raise RuntimeError("%s：文件不存在（%s）。" % (tag, p))
+    return p
+
+
+def safe_subdir(value, default="telabridge"):
+    """输出子目录：只保留相对段，丢掉 . / .. / 盘符 / 绝对路径，保证落在 output 里。"""
+    s = (value or "").strip().replace("\\", "/")
+    if ":" in s.split("/")[0]:  # C:xxx 这种盘符写法
+        s = s.split(":", 1)[1]
+    parts = [x for x in s.split("/")
+             if x and x not in (".", "..") and x.strip(".") != ""]
+    s = "/".join(parts)
+    return s or default
+
+
+def safe_name(value, default=""):
+    """文件名主干：去掉目录成分和非法字符，不允许多跳一级。"""
+    s = (value or "").strip().strip("/\\")
+    s = os.path.basename(s.replace("\\", "/"))
+    s = "".join(ch for ch in s if ch not in '<>:"|?*' and ord(ch) >= 32)
+    return s.strip(". ") or default
+
+
+def output_dir(sub, default="telabridge"):
+    """output/<安全子目录>，并校验解析后确实还在 output 根下面。"""
+    import folder_paths
+    root = folder_paths.get_output_directory()
+    d = os.path.join(root, safe_subdir(sub, default))
+    rp, dp = os.path.realpath(root), os.path.realpath(d)
+    if dp != rp and not dp.startswith(rp + os.sep):
+        raise RuntimeError("输出目录越界：%s" % sub)
+    os.makedirs(dp, exist_ok=True)
+    return dp
+
+
 def video_path(v, tag="视频"):
-    """VIDEO 对象 / 路径字符串 → 真实文件路径。"""
+    """VIDEO 对象 → 真实文件路径。只认 LoadVideo 这类输入，不接受裸路径字符串。"""
     if v is None:
         return ""
     if isinstance(v, str):
-        return v.strip().strip('"')
+        raise RuntimeError("%s 不接受文件路径字符串，请接 LoadVideo 的视频输出。" % tag)
     getter = getattr(v, "get_stream_source", None)
     if getter is not None:
         src = getter()
         if isinstance(src, str):
-            return src
+            return _require_local_file(src, tag)
         import tempfile
         fd, p = tempfile.mkstemp(prefix="_telabridge_", suffix=".mp4")
         with os.fdopen(fd, "wb") as f:
