@@ -98,8 +98,8 @@
       "id": 12,
       "type": "PrimitiveStringMultiline",
       "pos": [
-        300,
-        -280
+        739.9999999999997,
+        -280.00000000000017
       ],
       "size": [
         470,
@@ -153,7 +153,7 @@
       ],
       "size": [
         420,
-        620
+        621.8260869565217
       ],
       "flags": {},
       "order": 2,
@@ -213,10 +213,10 @@
       ],
       "size": [
         460,
-        380
+        406
       ],
       "flags": {},
-      "order": 4,
+      "order": 5,
       "mode": 4,
       "inputs": [
         {
@@ -369,12 +369,14 @@
       ],
       "title": "① 长视频挖洞：开始/结束秒 + 时长 + 引导帧 + 帧率",
       "properties": {
+        "aux_id": "strayly/ComfyUI-TelaBridge",
+        "ver": "5098752812af60b8e2cd611102725f137ecea356",
         "Node name for S&R": "TelaBridgeLongSegment"
       },
       "widgets_values": [
-        6.0,
-        10.0,
-        0.0,
+        6,
+        10,
+        0,
         5,
         0,
         "_split",
@@ -394,15 +396,15 @@
       "id": 21,
       "type": "EmptyMiniMaxH3LatentAV",
       "pos": [
-        -430,
-        720
+        -391.33331298828125,
+        706.6666793823241
       ],
       "size": [
         340,
         130
       ],
       "flags": {},
-      "order": 5,
+      "order": 7,
       "mode": 4,
       "inputs": [
         {
@@ -465,15 +467,15 @@
       "id": 22,
       "type": "MieTelaRef2VAReferences",
       "pos": [
-        -430,
-        900
+        -419.3333435058592,
+        819.9999999999995
       ],
       "size": [
         420,
         380
       ],
       "flags": {},
-      "order": 6,
+      "order": 8,
       "mode": 4,
       "inputs": [
         {
@@ -585,15 +587,15 @@
       "id": 23,
       "type": "MieTelaRef2VASamplerV2",
       "pos": [
-        -430,
-        1280
+        -473.2396636282682,
+        1280.1732269600468
       ],
       "size": [
         470,
         560
       ],
       "flags": {},
-      "order": 7,
+      "order": 11,
       "mode": 4,
       "inputs": [
         {
@@ -784,15 +786,15 @@
       "id": 24,
       "type": "TelaConcat",
       "pos": [
-        -430,
-        1900
+        -468.1804746573584,
+        1920.3669269575705
       ],
       "size": [
         460,
         380
       ],
       "flags": {},
-      "order": 8,
+      "order": 13,
       "mode": 4,
       "inputs": [
         {
@@ -870,6 +872,7 @@
       "title": "⑬ 拼接成片（长视频管线）",
       "properties": {
         "aux_id": "strayly/ComfyUI-TelaBridge",
+        "ver": "5098752812af60b8e2cd611102725f137ecea356",
         "Node name for S&R": "TelaConcat"
       },
       "widgets_values": [
@@ -891,15 +894,15 @@
       "id": 10,
       "type": "LoadVideo",
       "pos": [
-        600,
-        300
+        626.3999328613277,
+        289.7333501180013
       ],
       "size": [
         420,
-        620
+        621.8260869565217
       ],
       "flags": {},
-      "order": 2,
+      "order": 3,
       "mode": 0,
       "inputs": [
         {
@@ -956,10 +959,10 @@
       ],
       "size": [
         420,
-        620
+        621.8260869565217
       ],
       "flags": {},
-      "order": 2,
+      "order": 4,
       "mode": 0,
       "inputs": [
         {
@@ -1011,15 +1014,15 @@
       "id": 20,
       "type": "TelaBridgeTwoClip",
       "pos": [
-        600,
-        720
+        630.8000895182289,
+        960.5332997639974
       ],
       "size": [
-        460,
+        579.433203125,
         380
       ],
       "flags": {},
-      "order": 4,
+      "order": 6,
       "mode": 0,
       "inputs": [
         {
@@ -1154,6 +1157,8 @@
       ],
       "title": "① 前后两段衔接：前段倒数秒 / 后段起始秒 + 时长 + 引导帧 + 帧率（后段留空=延长）",
       "properties": {
+        "aux_id": "strayly/ComfyUI-TelaBridge",
+        "ver": "5098752812af60b8e2cd611102725f137ecea356",
         "Node name for S&R": "TelaBridgeTwoClip"
       },
       "widgets_values": [
@@ -1183,7 +1188,7 @@
         130
       ],
       "flags": {},
-      "order": 5,
+      "order": 9,
       "mode": 0,
       "inputs": [
         {
@@ -1246,15 +1251,15 @@
       "id": 26,
       "type": "MieTelaRef2VAReferences",
       "pos": [
-        1100,
-        900
+        609.514895566449,
+        1478.2723466876505
       ],
       "size": [
         420,
         380
       ],
       "flags": {},
-      "order": 6,
+      "order": 10,
       "mode": 0,
       "inputs": [
         {
@@ -1366,15 +1371,15 @@
       "id": 27,
       "type": "MieTelaRef2VASamplerV2",
       "pos": [
-        1100,
-        1280
+        1062.6027152283345,
+        1406.7510676566676
       ],
       "size": [
         470,
         560
       ],
       "flags": {},
-      "order": 7,
+      "order": 12,
       "mode": 0,
       "inputs": [
         {
@@ -1565,15 +1570,15 @@
       "id": 28,
       "type": "TelaConcat",
       "pos": [
-        1100,
-        1900
+        1051.6000671386723,
+        2108.266621907553
       ],
       "size": [
         460,
         380
       ],
       "flags": {},
-      "order": 8,
+      "order": 14,
       "mode": 0,
       "inputs": [
         {
@@ -1651,6 +1656,7 @@
       "title": "⑬ 拼接成片（两段管线）",
       "properties": {
         "aux_id": "strayly/ComfyUI-TelaBridge",
+        "ver": "5098752812af60b8e2cd611102725f137ecea356",
         "Node name for S&R": "TelaConcat"
       },
       "widgets_values": [
@@ -1701,14 +1707,6 @@
       27,
       1,
       "STRING"
-    ],
-    [
-      101,
-      9,
-      0,
-      13,
-      5,
-      "VIDEO"
     ],
     [
       102,
@@ -1799,22 +1797,6 @@
       "AUDIO"
     ],
     [
-      121,
-      10,
-      0,
-      20,
-      3,
-      "VIDEO"
-    ],
-    [
-      122,
-      11,
-      0,
-      20,
-      4,
-      "VIDEO"
-    ],
-    [
       123,
       20,
       0,
@@ -1901,6 +1883,30 @@
       28,
       2,
       "AUDIO"
+    ],
+    [
+      101,
+      9,
+      0,
+      13,
+      5,
+      "VIDEO"
+    ],
+    [
+      121,
+      10,
+      0,
+      20,
+      3,
+      "VIDEO"
+    ],
+    [
+      122,
+      11,
+      0,
+      20,
+      4,
+      "VIDEO"
     ]
   ],
   "groups": [
@@ -1910,8 +1916,8 @@
       "bounding": [
         570,
         250,
-        1000,
-        2100
+        1036.6666666666665,
+        2315.5999552408853
       ],
       "color": "#3f789e",
       "flags": {}
@@ -1932,10 +1938,10 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.6,
+      "scale": 0.545454545454546,
       "offset": [
-        900,
-        400
+        555.7370509264738,
+        -1043.0050549785597
       ]
     }
   },
