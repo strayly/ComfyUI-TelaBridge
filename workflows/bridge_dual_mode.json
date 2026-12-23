@@ -220,71 +220,71 @@
       "mode": 4,
       "inputs": [
         {
-          "name": "开始时间秒",
+          "name": "start_seconds",
           "type": "FLOAT",
           "link": null,
           "widget": {
-            "name": "开始时间秒"
+            "name": "start_seconds"
           }
         },
         {
-          "name": "结束时间秒",
+          "name": "end_seconds",
           "type": "FLOAT",
           "link": null,
           "widget": {
-            "name": "结束时间秒"
+            "name": "end_seconds"
           }
         },
         {
-          "name": "重新生成时长秒",
+          "name": "regen_seconds",
           "type": "FLOAT",
           "link": null,
           "widget": {
-            "name": "重新生成时长秒"
+            "name": "regen_seconds"
           }
         },
         {
-          "name": "引导帧数",
+          "name": "guide_frames",
           "type": "INT",
           "link": null,
           "widget": {
-            "name": "引导帧数"
+            "name": "guide_frames"
           }
         },
         {
-          "name": "成片帧率",
+          "name": "output_fps",
           "type": "INT",
           "link": null,
           "widget": {
-            "name": "成片帧率"
+            "name": "output_fps"
           }
         },
         {
-          "name": "长视频线",
+          "name": "video",
           "type": "VIDEO",
           "link": 101
         },
         {
-          "name": "输出文件夹",
+          "name": "output_subfolder",
           "type": "STRING",
           "link": null,
           "widget": {
-            "name": "输出文件夹"
+            "name": "output_subfolder"
           }
         },
         {
-          "name": "只演练",
+          "name": "dry_run",
           "type": "BOOLEAN",
           "link": null,
           "widget": {
-            "name": "只演练"
+            "name": "dry_run"
           }
         }
       ],
       "outputs": [
         {
           "localized_name": "宽度",
-          "name": "宽度",
+          "name": "width",
           "type": "INT",
           "slot_index": 0,
           "links": [
@@ -293,7 +293,7 @@
         },
         {
           "localized_name": "高度",
-          "name": "高度",
+          "name": "height",
           "type": "INT",
           "slot_index": 1,
           "links": [
@@ -302,7 +302,7 @@
         },
         {
           "localized_name": "中间段帧数",
-          "name": "中间段帧数",
+          "name": "middle_frames",
           "type": "INT",
           "slot_index": 2,
           "links": [
@@ -311,14 +311,14 @@
         },
         {
           "localized_name": "段参数包",
-          "name": "段参数包",
+          "name": "segment",
           "type": "TELASEG",
           "slot_index": 3,
           "links": []
         },
         {
           "localized_name": "分割包",
-          "name": "分割包",
+          "name": "split_pack",
           "type": "TELASPLIT",
           "slot_index": 4,
           "links": []
@@ -334,7 +334,7 @@
         },
         {
           "localized_name": "桥接包",
-          "name": "桥接包",
+          "name": "bridge_pack",
           "type": "TELABRIDGE",
           "slot_index": 6,
           "links": [
@@ -343,7 +343,7 @@
         },
         {
           "localized_name": "首帧",
-          "name": "首帧",
+          "name": "first_frame",
           "type": "IMAGE",
           "slot_index": 7,
           "links": [
@@ -352,7 +352,7 @@
         },
         {
           "localized_name": "尾帧",
-          "name": "尾帧",
+          "name": "last_frame",
           "type": "IMAGE",
           "slot_index": 8,
           "links": [
@@ -361,7 +361,7 @@
         },
         {
           "localized_name": "报告",
-          "name": "报告",
+          "name": "report",
           "type": "STRING",
           "slot_index": 9,
           "links": []
@@ -803,7 +803,7 @@
         },
         {
           "localized_name": "桥接包",
-          "name": "桥接包",
+          "name": "bridge_pack",
           "type": "TELABRIDGE,H3BRIDGE",
           "link": 111
         },
@@ -816,37 +816,37 @@
         },
         {
           "localized_name": "输出文件夹",
-          "name": "输出文件夹",
+          "name": "output_subfolder",
           "type": "STRING",
           "widget": {
-            "name": "输出文件夹"
+            "name": "output_subfolder"
           },
           "link": null
         },
         {
           "localized_name": "文件名",
-          "name": "文件名",
+          "name": "filename",
           "type": "STRING",
           "widget": {
-            "name": "文件名"
+            "name": "filename"
           },
           "link": null
         },
         {
           "localized_name": "保存中间段",
-          "name": "保存中间段",
+          "name": "save_middle",
           "type": "BOOLEAN",
           "widget": {
-            "name": "保存中间段"
+            "name": "save_middle"
           },
           "link": null
         },
         {
           "localized_name": "生成分段演示",
-          "name": "生成分段演示",
+          "name": "make_demo",
           "type": "BOOLEAN",
           "widget": {
-            "name": "生成分段演示"
+            "name": "make_demo"
           },
           "link": null
         }
@@ -854,14 +854,14 @@
       "outputs": [
         {
           "localized_name": "成片路径",
-          "name": "成片路径",
+          "name": "video_path",
           "type": "STRING",
           "slot_index": 0,
           "links": []
         },
         {
           "localized_name": "报告",
-          "name": "报告",
+          "name": "report",
           "type": "STRING",
           "slot_index": 1,
           "links": []
@@ -877,8 +877,8 @@
         "",
         true,
         false,
-        "沿用原片音频",
-        "模型生成音频（对口型）"
+        "keep_source_audio",
+        "model_audio"
       ],
       "widgets_values_named": {
         "输出文件夹": "telabridge",
@@ -1023,60 +1023,60 @@
       "mode": 0,
       "inputs": [
         {
-          "name": "重新生成时长秒",
+          "name": "regen_seconds",
           "type": "FLOAT",
           "link": null,
           "widget": {
-            "name": "重新生成时长秒"
+            "name": "regen_seconds"
           }
         },
         {
-          "name": "引导帧数",
+          "name": "guide_frames",
           "type": "INT",
           "link": null,
           "widget": {
-            "name": "引导帧数"
+            "name": "guide_frames"
           }
         },
         {
-          "name": "成片帧率",
+          "name": "output_fps",
           "type": "INT",
           "link": null,
           "widget": {
-            "name": "成片帧率"
+            "name": "output_fps"
           }
         },
         {
-          "name": "前段视频线",
+          "name": "front_video",
           "type": "VIDEO",
           "link": 121
         },
         {
-          "name": "后段视频线",
+          "name": "back_video",
           "type": "VIDEO",
           "link": 122
         },
         {
-          "name": "前段倒数秒",
+          "name": "front_trim_seconds",
           "type": "FLOAT",
           "link": null,
           "widget": {
-            "name": "前段倒数秒"
+            "name": "front_trim_seconds"
           }
         },
         {
-          "name": "后段起始秒",
+          "name": "back_skip_seconds",
           "type": "FLOAT",
           "link": null,
           "widget": {
-            "name": "后段起始秒"
+            "name": "back_skip_seconds"
           }
         }
       ],
       "outputs": [
         {
           "localized_name": "宽度",
-          "name": "宽度",
+          "name": "width",
           "type": "INT",
           "slot_index": 0,
           "links": [
@@ -1085,7 +1085,7 @@
         },
         {
           "localized_name": "高度",
-          "name": "高度",
+          "name": "height",
           "type": "INT",
           "slot_index": 1,
           "links": [
@@ -1094,7 +1094,7 @@
         },
         {
           "localized_name": "中间段帧数",
-          "name": "中间段帧数",
+          "name": "middle_frames",
           "type": "INT",
           "slot_index": 2,
           "links": [
@@ -1103,7 +1103,7 @@
         },
         {
           "localized_name": "段参数包",
-          "name": "段参数包",
+          "name": "segment",
           "type": "TELASEG",
           "slot_index": 3,
           "links": []
@@ -1119,7 +1119,7 @@
         },
         {
           "localized_name": "桥接包",
-          "name": "桥接包",
+          "name": "bridge_pack",
           "type": "TELABRIDGE",
           "slot_index": 5,
           "links": [
@@ -1128,7 +1128,7 @@
         },
         {
           "localized_name": "首帧",
-          "name": "首帧",
+          "name": "first_frame",
           "type": "IMAGE",
           "slot_index": 6,
           "links": [
@@ -1137,7 +1137,7 @@
         },
         {
           "localized_name": "尾帧",
-          "name": "尾帧",
+          "name": "last_frame",
           "type": "IMAGE",
           "slot_index": 7,
           "links": [
@@ -1146,7 +1146,7 @@
         },
         {
           "localized_name": "报告",
-          "name": "报告",
+          "name": "report",
           "type": "STRING",
           "slot_index": 8,
           "links": []
@@ -1584,7 +1584,7 @@
         },
         {
           "localized_name": "桥接包",
-          "name": "桥接包",
+          "name": "bridge_pack",
           "type": "TELABRIDGE,H3BRIDGE",
           "link": 132
         },
@@ -1597,37 +1597,37 @@
         },
         {
           "localized_name": "输出文件夹",
-          "name": "输出文件夹",
+          "name": "output_subfolder",
           "type": "STRING",
           "widget": {
-            "name": "输出文件夹"
+            "name": "output_subfolder"
           },
           "link": null
         },
         {
           "localized_name": "文件名",
-          "name": "文件名",
+          "name": "filename",
           "type": "STRING",
           "widget": {
-            "name": "文件名"
+            "name": "filename"
           },
           "link": null
         },
         {
           "localized_name": "保存中间段",
-          "name": "保存中间段",
+          "name": "save_middle",
           "type": "BOOLEAN",
           "widget": {
-            "name": "保存中间段"
+            "name": "save_middle"
           },
           "link": null
         },
         {
           "localized_name": "生成分段演示",
-          "name": "生成分段演示",
+          "name": "make_demo",
           "type": "BOOLEAN",
           "widget": {
-            "name": "生成分段演示"
+            "name": "make_demo"
           },
           "link": null
         }
@@ -1635,14 +1635,14 @@
       "outputs": [
         {
           "localized_name": "成片路径",
-          "name": "成片路径",
+          "name": "video_path",
           "type": "STRING",
           "slot_index": 0,
           "links": []
         },
         {
           "localized_name": "报告",
-          "name": "报告",
+          "name": "report",
           "type": "STRING",
           "slot_index": 1,
           "links": []
@@ -1658,8 +1658,8 @@
         "",
         true,
         false,
-        "沿用原片音频",
-        "模型生成音频（对口型）"
+        "keep_source_audio",
+        "model_audio"
       ],
       "widgets_values_named": {
         "输出文件夹": "telabridge",

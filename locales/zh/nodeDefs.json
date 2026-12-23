@@ -1,0 +1,159 @@
+{
+  "TelaBridgePins": {
+    "display_name": "Tela 桥接·双钉（A尾+B头 → 帧号钉）",
+    "description": "取 A 段尾部、B 段头部的帧，编号成 Tela Ref2VA 的 Frame Pins；每边 1 帧时自动改走首尾帧锁。",
+    "inputs": {
+      "segment": { "name": "段参数包", "tooltip": "接「段参数」节点，宽/高/中间段帧数/每边钉帧数全从这根线来" },
+      "pins_per_side": { "name": "每边钉帧数", "tooltip": "默认 5 = MieTela 的多帧钉。填 1 自动改走首尾帧（First/Last Frame 锁），不走 pins。0 = 跟段参数的首尾引导帧数走" },
+      "front_video": { "name": "前段视频", "tooltip": "接 LoadVideo 选文件。接了「分割包」时这两个会被忽略" },
+      "back_video": { "name": "后段视频", "tooltip": "接 LoadVideo 选文件。接了「分割包」时这两个会被忽略" },
+      "split_pack": { "name": "分割包", "tooltip": "接「长视频按秒切」的分割包，接了就不看上面两个" },
+      "back_start_frame": { "name": "后段取帧起点", "tooltip": "B 从第几帧开始当尾巴，默认 0" }
+    },
+    "outputs": {
+      "0": { "name": "frame_pins" },
+      "1": { "name": "桥接包" },
+      "2": { "name": "首帧" },
+      "3": { "name": "尾帧" },
+      "4": { "name": "报告" }
+    }
+  },
+  "TelaBridgeSplit": {
+    "display_name": "Tela 桥接·长视频按秒切（空洞前后 → A/B）",
+    "description": "一条长视频按秒挖掉中间一块，切出前段 A / 后段 B，挖掉的部分交给 Tela 重新生成。",
+    "inputs": {
+      "segment": { "name": "段参数包", "tooltip": "接「段参数」。时长填 0 时由下面的起止切点决定；填了正数就用段参数时长" },
+      "video": { "name": "长视频", "tooltip": "接 LoadVideo 选完整那条片子，A 从 0 秒起，B 到结尾" },
+      "start_seconds": { "name": "中间段起点秒", "tooltip": "中间段（要被重新生成的那块）从第几秒开始" },
+      "end_seconds": { "name": "中间段结束秒", "tooltip": "中间段到第几秒结束。段参数时长=0 时，空洞长度 = 结束−起点；段参数填了时长，这里填 0 即可（结束点自动跟起点+时长）" },
+      "output_subfolder": { "name": "输出文件夹", "tooltip": "ComfyUI/output 下的子目录，切出来的 A/B 放这里" },
+      "dry_run": { "name": "只演练", "tooltip": "只报帧号不切文件，先确认切点对不对" }
+    },
+    "outputs": {
+      "0": { "name": "分割包" },
+      "1": { "name": "中间段帧数" },
+      "2": { "name": "报告" }
+    }
+  },
+  "TelaSaveVideo": {
+    "display_name": "Tela 桥接·存视频并播放",
+    "description": "把 IMAGE 序列（可带 AUDIO）编码成 mp4 存进 output，节点上直接播放。",
+    "inputs": {
+      "images": { "name": "images" },
+      "output_subfolder": { "name": "输出文件夹", "tooltip": "ComfyUI/output 下的子目录名" },
+      "filename": { "name": "文件名", "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳" },
+      "fps": { "name": "帧率", "tooltip": "0 = 按生成段原生帧率原样存（Tela 出片是 24fps）；填 25/30/60 = 存的时候补到该帧率" },
+      "audio": { "name": "audio" }
+    },
+    "outputs": {
+      "0": { "name": "视频路径" },
+      "1": { "name": "报告" }
+    }
+  },
+  "TelaSegSize": {
+    "display_name": "Tela 段参数（时长 + 引导帧数 → 宽高帧数）",
+    "description": "由时长秒和引导帧数算出宽 / 高 / 中间段总帧数；宽高自动跟源视频。",
+    "inputs": {
+      "segment_seconds": { "name": "中间段有效时长秒", "tooltip": "中间段在成片里实际占几秒。填 0 = 时长由「长视频按秒切」的结束点−起始点决定；填了正数就用这个时长，切点自动跟着走。" },
+      "guide_frames": { "name": "首尾引导帧数", "tooltip": "每边钉几帧的默认值。1 = 走首尾帧锁，≥2 = 多帧钉" },
+      "output_fps": { "name": "成片帧率", "tooltip": "0 = 跟源片帧率（源 30 就 30、源 24 就 24）。填了数才强制，填的和源不一致时 A/B 自动转成这个帧率。" },
+      "source_video": { "name": "源视频", "tooltip": "接上一段/前段素材，宽高自动从它读取。不接时兜底 544×960。" }
+    },
+    "outputs": {
+      "0": { "name": "宽度" },
+      "1": { "name": "高度" },
+      "2": { "name": "中间段帧数" },
+      "3": { "name": "段参数包" },
+      "4": { "name": "说明" }
+    }
+  },
+  "TelaConcat": {
+    "display_name": "Tela 桥接·拼接成片（A + 中间段 + B / 只有 A 时延长）",
+    "description": "中间段掐掉头尾重复帧，与 A、B 拼成成片，节点上直接播放。",
+    "inputs": {
+      "images": { "name": "images" },
+      "bridge_pack": { "name": "桥接包", "tooltip": "接双钉的桥接包输出，路径和帧数一包带走" },
+      "output_subfolder": { "name": "输出文件夹", "tooltip": "ComfyUI/output 下的子目录名，不要填绝对路径" },
+      "filename": { "name": "文件名", "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳，不会覆盖旧成片" },
+      "save_middle": { "name": "保存中间段", "tooltip": "把生成段原片（含重复头尾）和掐帧后的内容各存一条 mp4" },
+      "make_demo": { "name": "生成分段演示", "tooltip": "关着就只出干净的成片。打开会另存一条 *_demo.mp4，左上角标 A / MID / B 供对位，别当成品用" },
+      "ab_audio": {
+        "name": "前后段音频",
+        "tooltip": "A、B 两段保留各自原片音轨；选「静音」则把这两段的声音去掉",
+        "options": { "keep_source_audio": "沿用原片音频", "silent": "静音" }
+      },
+      "middle_audio": {
+        "name": "中间段音频",
+        "tooltip": "新生成的中间段用哪条声音：\n· 模型生成音频（对口型）= 用采样器输出的 AUDIO，人声和中间段口型对齐（推荐）\n· 静音 = 中间段不要声音\n· 沿用原片音频 = 长视频模式从源片挖洞时间窗截音轨；两段模式取 A 尾+B 头拼接（背景音可用，人声不会和新口型对齐）",
+        "options": { "model_audio": "模型生成音频（对口型）", "silent": "静音", "keep_source_audio": "沿用原片音频" }
+      },
+      "audio": { "name": "audio" }
+    },
+    "outputs": {
+      "0": { "name": "成片路径" },
+      "1": { "name": "报告" }
+    }
+  },
+  "TelaActorPack": {
+    "display_name": "Tela 角色包（refmod 分片 → Persona Pack）",
+    "description": "把一个角色的多片 refmod 合并成单片 Persona Pack，供 Ref2VA 挂角色。",
+    "inputs": {
+      "actor_path": { "name": "角色", "tooltip": "models/refmods 下的 refmod 目录（p1..p8 这种一帧一片的会自动合并）或其中的单个 .safetensors；refmods 之外的路径会被拒绝" },
+      "enabled": { "name": "启用", "tooltip": "关 = 不挂角色，只走参考图/视频的普通 Ref2VA" }
+    },
+    "outputs": {
+      "0": { "name": "Persona Pack" },
+      "1": { "name": "报告" }
+    }
+  },
+  "TelaBridgeLongSegment": {
+    "display_name": "Tela 整合·长视频挖洞（开始/结束秒 → 帧钉+桥接包）",
+    "description": "一条长视频按开始/结束秒挖洞，直接出 A/B 帧钉和桥接包，省掉中间的切段节点。",
+    "inputs": {
+      "start_seconds": { "name": "开始时间秒", "tooltip": "中间段（要重新生成的那块）从第几秒开始" },
+      "end_seconds": { "name": "结束时间秒", "tooltip": "中间段到第几秒结束。「重新生成时长」填 0 时，空洞长度 = 结束−开始；填了正数，这里填 0 即可" },
+      "regen_seconds": { "name": "重新生成时长秒", "tooltip": "中间段实际占几秒。填 0 = 由结束−开始决定；填正数就用这个时长" },
+      "guide_frames": { "name": "引导帧数", "tooltip": "每边钉几帧。1 = 首尾帧锁，≥2 = 多帧钉" },
+      "output_fps": { "name": "成片帧率", "tooltip": "0 = 跟源片帧率；填了数才强制，不一致时 A/B 自动转成这个帧率" },
+      "video": { "name": "长视频线", "tooltip": "接 LoadVideo 上传/预览的长视频" },
+      "output_subfolder": { "name": "输出文件夹", "tooltip": "ComfyUI/output 下的子目录，切出来的 A/B 放这里" },
+      "dry_run": { "name": "只演练", "tooltip": "只报切点和帧号，不切文件、不出钉帧，先确认切点" }
+    },
+    "outputs": {
+      "0": { "name": "宽度" },
+      "1": { "name": "高度" },
+      "2": { "name": "中间段帧数" },
+      "3": { "name": "段参数包" },
+      "4": { "name": "分割包" },
+      "5": { "name": "frame_pins" },
+      "6": { "name": "桥接包" },
+      "7": { "name": "首帧" },
+      "8": { "name": "尾帧" },
+      "9": { "name": "报告" }
+    }
+  },
+  "TelaBridgeTwoClip": {
+    "display_name": "Tela 整合·前后两段衔接（前段倒数/后段起始 → 帧钉+桥接包）",
+    "description": "拿两条现成视频，按前段倒数秒 / 后段起始秒定位钉帧窗口，直接出帧钉和桥接包；后段留空等于往回延长。",
+    "inputs": {
+      "regen_seconds": { "name": "重新生成时长秒", "tooltip": "中间段实际占几秒（两段模式必须填正数）" },
+      "guide_frames": { "name": "引导帧数", "tooltip": "每边钉几帧。1 = 首尾帧锁，≥2 = 多帧钉" },
+      "output_fps": { "name": "成片帧率", "tooltip": "0 = 跟前段帧率；填了数才强制" },
+      "front_video": { "name": "前段视频线", "tooltip": "接 LoadVideo 上传/预览的前段素材" },
+      "back_video": { "name": "后段视频线", "tooltip": "接 LoadVideo；不接 = 只有前段，往后延长" },
+      "front_trim_seconds": { "name": "前段倒数秒", "tooltip": "舍弃前段末尾几秒（0 = 不舍弃）。填正数或负数都按绝对值算，例如前段 20 秒填 2（或 -2），最后 2 秒不进成片，从第 18 秒处的尾帧续接新段。" },
+      "back_skip_seconds": { "name": "后段起始秒", "tooltip": "舍弃后段开头几秒（0 = 不舍弃）。填 2 = 跳过后段前 2 秒，从第 2 秒处起钉并接进成片。" }
+    },
+    "outputs": {
+      "0": { "name": "宽度" },
+      "1": { "name": "高度" },
+      "2": { "name": "中间段帧数" },
+      "3": { "name": "段参数包" },
+      "4": { "name": "frame_pins" },
+      "5": { "name": "桥接包" },
+      "6": { "name": "首帧" },
+      "7": { "name": "尾帧" },
+      "8": { "name": "报告" }
+    }
+  }
+}

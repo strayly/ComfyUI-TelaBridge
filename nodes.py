@@ -183,46 +183,46 @@ class TelaBridgePins:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "段参数包": ("H3SEG,TELASEG", {"tooltip": "接「段参数」节点，宽/高/中间段帧数/每边钉帧数全从这根线来"}),
-                "每边钉帧数": ("INT", {"default": 5, "min": 0, "max": 40, "step": 1,
-                                  "tooltip": "默认 5 = MieTela 的多帧钉。填 1 自动改走首尾帧（First/Last Frame 锁），不走 pins。"
-                                             "0 = 跟段参数的首尾引导帧数走"}),
+                "segment": ("H3SEG,TELASEG", {"tooltip": "From the Segment Size node: width, height, middle-segment frames and guide frames."}),
+                "pins_per_side": ("INT", {"default": 5, "min": 0, "max": 40, "step": 1,
+                                          "tooltip": "5 = MieTela multi-frame pins. 1 switches to first/last frame lock (no pins). "
+                                                     "0 = inherit guide frames from the segment pack."}),
             },
             "optional": {
-                "前段视频": ("VIDEO", {"tooltip": "接 LoadVideo 选文件。接了「分割包」时这两个会被忽略"}),
-                "后段视频": ("VIDEO", {"tooltip": "接 LoadVideo 选文件。接了「分割包」时这两个会被忽略"}),
-                "分割包": ("TELASPLIT", {"tooltip": "接「长视频按秒切」的分割包，接了就不看上面两个"}),
-                "后段取帧起点": ("INT", {"default": 0, "min": 0, "max": 100000, "step": 1,
-                                   "tooltip": "B 从第几帧开始当尾巴，默认 0"}),
+                "front_video": ("VIDEO", {"tooltip": "Pick a file with LoadVideo. Ignored when split_pack is connected."}),
+                "back_video": ("VIDEO", {"tooltip": "Pick a file with LoadVideo. Ignored when split_pack is connected."}),
+                "split_pack": ("TELASPLIT", {"tooltip": "Output of TelaBridge Split; takes precedence over the two video inputs."}),
+                "back_start_frame": ("INT", {"default": 0, "min": 0, "max": 100000, "step": 1,
+                                            "tooltip": "First frame of B used as the tail. Default 0."}),
             },
         }
 
     RETURN_TYPES = ("MIE_TELA_REF2VA_FRAME_PINS", "TELABRIDGE", "IMAGE", "IMAGE", "STRING")
-    RETURN_NAMES = ("frame_pins", "桥接包", "首帧", "尾帧", "报告")
+    RETURN_NAMES = ("frame_pins", "bridge_pack", "first_frame", "last_frame", "report")
     FUNCTION = "run"
     CATEGORY = "MiniMax H3 / TelaBridge"
 
-    def run(self, 段参数包, 每边钉帧数=5, **kw):
-        seg = 段参数包 or {}
+    def run(self, segment, pins_per_side=5, **kw):
+        seg = segment or {}
         if "total" not in seg:
-            raise RuntimeError("段参数包是空的，把「段参数」节点的段参数包接进来。")
-        split = kw.get("分割包") or {}
+            raise RuntimeError("segment is empty - connect the pack output of the Segment Size node.")
+        split = kw.get("split_pack") or {}
         if split.get("a_path") and split.get("b_path"):
             # 分割包回写了按切点修正后的段参数（时长=0 时由起止点算出帧数），以它为准
             for k in ("total", "w", "h", "n_guide"):
                 if k in split and split[k] is not None:
                     seg[k] = split[k]
             a_path, b_path = split["a_path"], split["b_path"]
-            source = "长视频分割"
+            source = "long-video split"
         else:
-            a_path = video_path(kw.get("前段视频"), "前段视频")
-            b_path = video_path(kw.get("后段视频"), "后段视频")
-            source = "两条现成视频" if b_path else "只有前段，往后延长"
+            a_path = video_path(kw.get("front_video"), "front_video")
+            b_path = video_path(kw.get("back_video"), "back_video")
+            source = "two standalone clips" if b_path else "front clip only, extending forward"
         宽度 = int(seg["w"])
         高度 = int(seg["h"])
         中间段帧数 = int(seg["total"])
         if not a_path:
-            raise RuntimeError("前段视频没接：要么接「分割包」，要么用 LoadVideo 选前段视频。")
+            raise RuntimeError("front_video is empty: connect split_pack, or pick a front clip with LoadVideo.")
 
         # A/B 就用各自的帧率（Split 切的时候就是源帧率）；独立接的两段也按各自容器帧率算
         a_fps = probe_fps(a_path)
@@ -236,8 +236,8 @@ class TelaBridgePins:
 
         extend = not b_path          # 没有后段 = 延长模式：只钉开头，尾巴不锁
         total = int(中间段帧数)
-        b_start = int(kw.get("后段取帧起点", 0) or 0)
-        want = int(每边钉帧数) if int(每边钉帧数) > 0 else int(seg.get("n_guide", 5))
+        b_start = int(kw.get("back_start_frame", 0) or 0)
+        want = int(pins_per_side) if int(pins_per_side) > 0 else int(seg.get("n_guide", 5))
 
         a_n, _, _ = probe_video(a_path)
         if extend:
@@ -247,8 +247,7 @@ class TelaBridgePins:
             b_n, _, _ = probe_video(b_path)
             n = max(1, min(want, a_n, b_n - b_start, total // 2))
         if n < want:
-            print("[TelaBridge] 每边钉帧数从 %d 收到 %d（受素材长度或中间段长度限制）"
-                  % (want, n))
+            print("[TelaBridge] pins_per_side reduced from %d to %d (source or middle segment is shorter)" % (want, n))
 
         a_start = a_n - n
         a_img = to_tensor(load_frames(a_path, a_start, n), 宽度, 高度)
@@ -258,18 +257,18 @@ class TelaBridgePins:
                 # 只锁一张：中间段第一帧 = A 末帧，后面自由长
                 pins = ()
                 first_img, last_img = a_img[0:1], None
-                mode = "单段延长·只锁首帧（每边 1 帧）"
+                mode = "extend, first frame locked (1 pin per side)"
             else:
                 # 开头 n 帧全钉住，尾部不钉 —— 这样模型是从 A 的末尾动作继续往下接
                 pins = tuple((i, a_img[i:i + 1]) for i in range(n))
                 first_img, last_img = None, None
-                mode = "单段延长·开头钉 %d 帧（尾部不锁）" % n
+                mode = "extend, first %d frames pinned (tail free)" % n
             a_sec = a_n / a_fps if a_fps > 0 else 0.0
             report = (
-                "%s｜来源：%s\n"
-                "A：%s 共 %d 帧（%.2fs@%.2ffps），取 %d-%d（%d 帧）→ 帧 0..%d\n"
-                "B：没接，尾部不锁，模型自己往下续\n"
-                "中间段 %d 帧（%.2f 秒，引擎 %gfps），掐掉开头 %d 帧后新增 %.2f 秒，成片 %.2f 秒"
+                "%s | source: %s\n"
+                "A: %s, %d frames (%.2fs @%.2ffps), take %d-%d (%d frames) -> frames 0..%d\n"
+                "B: not connected, tail unpinned, the model continues on its own\n"
+                "Middle: %d frames (%.2fs at engine %gfps), drop first %d frames -> +%.2fs, final %.2fs"
                 % (mode, source,
                    os.path.basename(a_path), a_n, a_sec, a_fps,
                    a_start, a_start + n - 1, n, n - 1,
@@ -282,21 +281,21 @@ class TelaBridgePins:
                 # 每边一帧 = 首尾帧模式，交给 Ref2VA 的 First/Last Frame 锁，不走 pins
                 pins = ()
                 first_img, last_img = a_img[0:1], b_img[0:1]
-                mode = "首尾帧（每边 1 帧）"
+                mode = "first/last frame lock (1 pin per side)"
             else:
                 # 帧号：A 尾钉在 0..n-1（中间段开头要接上 A 的末尾动作）
                 #       B 头钉在 total-n..total-1（中间段结尾要长成 B 的开头）
                 pins = tuple((i, a_img[i:i + 1]) for i in range(n))
                 pins += tuple((total - n + j, b_img[j:j + 1]) for j in range(n))
                 first_img, last_img = None, None
-                mode = "帧号钉（每边 %d 帧，共 %d 个）" % (n, len(pins))
+                mode = "frame pins (%d per side, %d total)" % (n, len(pins))
             a_sec = a_n / a_fps if a_fps > 0 else 0.0
             b_sec = b_n / b_fps if b_fps > 0 else 0.0
             report = (
-                "%s｜来源：%s\n"
-                "A：%s 共 %d 帧（%.2fs@%.2ffps），取 %d-%d（%d 帧）→ 帧 0..%d\n"
-                "B：%s 共 %d 帧（%.2fs@%.2ffps），从第 %d 帧取 %d 帧 → 帧 %d..%d\n"
-                "中间段 %d 帧（%.2f 秒，引擎 %gfps），成片新增 %.2f 秒，总时长 %.2f 秒"
+                "%s | source: %s\n"
+                "A: %s, %d frames (%.2fs @%.2ffps), take %d-%d (%d frames) -> frames 0..%d\n"
+                "B: %s, %d frames (%.2fs @%.2ffps), take %d frames from frame %d -> frames %d..%d\n"
+                "Middle: %d frames (%.2fs at engine %gfps), +%.2fs, total %.2fs"
                 % (mode, source,
                    os.path.basename(a_path), a_n, a_sec, a_fps,
                    a_start, a_start + n - 1, n, n - 1,
@@ -318,5 +317,5 @@ class TelaBridgePins:
 
 NODE_CLASS_MAPPINGS = {"TelaBridgePins": TelaBridgePins}
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "TelaBridgePins": "Tela 桥接·双钉（A尾+B头 → 帧号钉 / 1帧走首尾锁）",
+    "TelaBridgePins": "TelaBridge Pins (A tail + B head -> frame pins)",
 }

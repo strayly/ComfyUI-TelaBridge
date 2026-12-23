@@ -54,27 +54,33 @@ def _visual_tensor(tensors):
     for k, v in tensors.items():
         if v.dim() == 5:
             return v
-    raise RuntimeError("这片 refmod 里找不到视觉 latent")
+    raise RuntimeError("no visual latent found in this refmod")
 
 
 def resolve(spec):
     """目录 → 合并成一片；单文件 → 原样。返回 (路径, 报告行列表)。"""
     spec = (spec or "").strip().strip('"')
     if not spec:
-        return "", ["角色为空，不用 refmod"]
-    if os.path.isfile(spec):
-        return spec, ["单片 refmod：%s" % os.path.basename(spec)]
-    if not os.path.isdir(spec):
-        raise RuntimeError("角色路径不存在：%s" % spec)
+        return "", ["actor_path is empty, no refmod used"]
+    if "://" in spec or spec.lower().startswith(("http", "ftp", "file:")):
+        raise RuntimeError("only local paths are accepted: %s" % spec)
+    root = os.path.realpath(_refmods_root())
+    real = os.path.realpath(spec)
+    if real != root and not real.startswith(root + os.sep):
+        raise RuntimeError("actor path must live under models/refmods (%s): %s" % (root, spec))
+    if os.path.isfile(real):
+        return real, ["single-file refmod: %s" % os.path.basename(real)]
+    if not os.path.isdir(real):
+        raise RuntimeError("actor path does not exist: %s" % spec)
 
-    files = sorted(glob.glob(os.path.join(spec, "*.safetensors")))
+    files = sorted(glob.glob(os.path.join(real, "*.safetensors")))
     if not files:
-        raise RuntimeError("目录里没有 .safetensors：%s" % spec)
+        raise RuntimeError("no .safetensors in this directory: %s" % spec)
     if len(files) == 1:
-        return files[0], ["目录里只有 1 片，直接用：%s" % os.path.basename(files[0])]
+        return files[0], ["only 1 shard in the directory, using it directly: %s" % os.path.basename(files[0])]
 
-    name = os.path.basename(os.path.normpath(spec))
-    out_dir = os.path.join(_refmods_root(), "_packed")
+    name = os.path.basename(os.path.normpath(real))
+    out_dir = os.path.join(root, "_packed")
     os.makedirs(out_dir, exist_ok=True)
     # 文件名固定（不带时间戳），Persona Pack 里粘一次就一直有效；分片一变就重写
     out = os.path.join(out_dir, "%s_pack.safetensors" % name)
@@ -84,7 +90,7 @@ def resolve(spec):
     if os.path.isfile(out) and os.path.isfile(side):
         try:
             if int(open(side).read().strip() or 0) == stamp:
-                return out, ["复用已合并的包：%s（%d 片）" % (os.path.basename(out), len(files))]
+                return out, ["reusing merged pack: %s (%d shards)" % (os.path.basename(out), len(files))]
         except Exception:
             pass
 
@@ -97,10 +103,10 @@ def resolve(spec):
     ref = metas[0]
     t0 = lats[0]
     if t0.dim() != 5:
-        raise RuntimeError("分片 latent 维度不对：%s" % list(t0.shape))
+        raise RuntimeError("unexpected shard latent dims: %s" % list(t0.shape))
     for i, t in enumerate(lats[1:], start=2):
         if list(t.shape[1:]) != list(t0.shape[1:]):
-            raise RuntimeError("第 %d 片形状 %s 和第 1 片 %s 不一致"
+            raise RuntimeError("shard %d shape %s does not match shard 1 %s"
                                % (i, list(t.shape), list(t0.shape)))
     stacked = torch.cat([t.to(torch.float16) for t in lats], dim=2).contiguous()
 
@@ -126,9 +132,9 @@ def resolve(spec):
     save_file({"latent": stacked}, out,
               metadata={"refmod_meta": json.dumps(meta, ensure_ascii=False)})
     open(side, "w").write(str(stamp))
-    lines.append("合并 %d 片 → %s" % (len(lats), os.path.basename(out)))
-    lines.append("latent %s（%d 帧）" % (list(stacked.shape), tl))
-    lines.append("角色描述：%s" % (desc[:80] if desc else "(无)"))
+    lines.append("merged %d shards -> %s" % (len(lats), os.path.basename(out)))
+    lines.append("latent %s (%d frames)" % (list(stacked.shape), tl))
+    lines.append("actor description: %s" % (desc[:80] if desc else "(none)"))
     return out, lines
 
 
@@ -136,23 +142,23 @@ class TelaActorPack:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
-            "角色": ("STRING", {"default": os.path.join(_refmods_root(), "actorA8"),
-                              "tooltip": "refmod 目录（p1..p8 这种一帧一片的会自动合并）或单个 .safetensors"}),
-            "启用": ("BOOLEAN", {"default": True,
-                              "tooltip": "关 = 不挂角色，只走参考图/视频的普通 Ref2VA"}),
+            "actor_path": ("STRING", {"default": os.path.join(_refmods_root(), "actorA8"),
+                                      "tooltip": "refmod directory under models/refmods (p1..p8 shards are merged automatically) or a single .safetensors there. Paths outside models/refmods are rejected."}),
+            "enabled": ("BOOLEAN", {"default": True,
+                                    "tooltip": "Off = no actor attached, plain Ref2VA with reference image/video."}),
         }}
 
     RETURN_TYPES = ("STRING", "STRING")
-    RETURN_NAMES = ("Persona Pack", "报告")
+    RETURN_NAMES = ("Persona Pack", "report")
     FUNCTION = "run"
     CATEGORY = "MiniMax H3 / TelaBridge"
 
-    def run(self, 角色="", 启用=True):
-        if not 启用:
-            return "", "角色关闭（Persona Pack 留空）"
-        path, lines = resolve(角色)
+    def run(self, actor_path="", enabled=True):
+        if not enabled:
+            return "", "actor disabled (Persona Pack left empty)"
+        path, lines = resolve(actor_path)
         return path, "\n".join(lines)
 
 
 NODE_CLASS_MAPPINGS = {"TelaActorPack": TelaActorPack}
-NODE_DISPLAY_NAME_MAPPINGS = {"TelaActorPack": "Tela 角色包（refmod 分片 → Persona Pack）"}
+NODE_DISPLAY_NAME_MAPPINGS = {"TelaActorPack": "TelaBridge Actor Pack (refmod shards -> Persona Pack)"}

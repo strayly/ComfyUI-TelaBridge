@@ -29,8 +29,8 @@ from .base_nodes import TelaConcat, TelaSegSize
 
 _SEG = {"TelaSegSize": TelaSegSize, "TelaConcat": TelaConcat}
 _SEG_NAMES = {
-    "TelaSegSize": "Tela 段参数（时长秒 + 引导帧数 → 宽高帧数；宽高自动跟源视频）",
-    "TelaConcat": "Tela 桥接·拼接成片（A + 中间段 + B / 只有 A 时延长）",
+    "TelaSegSize": "TelaBridge Segment Size (duration + guide frames -> W/H/frames)",
+    "TelaConcat": "TelaBridge Concat (A + middle + B, or extend A)",
 }
 
 
@@ -85,35 +85,35 @@ class TelaBridgeSplit:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "段参数包": ("H3SEG,TELASEG", {"tooltip": "接「段参数」。时长填 0 时由下面的起止切点决定；填了正数就用段参数时长"}),
-                "长视频": ("VIDEO", {"tooltip": "接 LoadVideo 选完整那条片子，A 从 0 秒起，B 到结尾"}),
-                "中间段起点秒": ("FLOAT", {"default": 6.0, "min": 0.0, "max": 600.0, "step": 0.1,
-                                     "tooltip": "中间段（要被重新生成的那块）从第几秒开始"}),
-                "中间段结束秒": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 600.0, "step": 0.1,
-                                     "tooltip": "中间段到第几秒结束。段参数时长=0 时，空洞长度 = 结束−起点；"
-                                                "段参数填了时长，这里填 0 即可（结束点自动跟起点+时长）"}),
+                "segment": ("H3SEG,TELASEG", {"tooltip": "From Segment Size. When its duration is 0, the cut points below decide the hole length."}),
+                "video": ("VIDEO", {"tooltip": "Pick the full clip with LoadVideo. A starts at 0s, B runs to the end."}),
+                "start_seconds": ("FLOAT", {"default": 6.0, "min": 0.0, "max": 600.0, "step": 0.1,
+                                            "tooltip": "Where the middle segment (the part to regenerate) starts, in seconds."}),
+                "end_seconds": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 600.0, "step": 0.1,
+                                          "tooltip": "Where it ends. With segment duration 0, hole length = end - start; "
+                                                     "with a fixed duration leave 0 here (end = start + duration)."}),
             },
             "optional": {
-                "输出文件夹": ("STRING", {"default": "_split",
-                                    "tooltip": "ComfyUI/output 下的子目录，切出来的 A/B 放这里"}),
-                "只演练": ("BOOLEAN", {"default": False,
-                                   "tooltip": "只报帧号不切文件，先确认切点对不对"}),
+                "output_subfolder": ("STRING", {"default": "_split",
+                                                "tooltip": "Subfolder under ComfyUI/output for the cut A/B clips."}),
+                "dry_run": ("BOOLEAN", {"default": False,
+                                        "tooltip": "Report cut points and frame numbers without writing files."}),
             },
         }
 
     RETURN_TYPES = ("TELASPLIT", "INT", "STRING")
-    RETURN_NAMES = ("分割包", "中间段帧数", "报告")
+    RETURN_NAMES = ("split_pack", "middle_frames", "report")
     FUNCTION = "run"
     CATEGORY = "MiniMax H3 / TelaBridge"
 
-    def run(self, 段参数包, 长视频, 中间段起点秒=6.0, 中间段结束秒=0.0,
-            输出文件夹="_split", 只演练=False):
-        seg = 段参数包 or {}
+    def run(self, segment, video, start_seconds=6.0, end_seconds=0.0,
+            output_subfolder="_split", dry_run=False):
+        seg = segment or {}
         if "total" not in seg:
-            raise RuntimeError("段参数包是空的，把「段参数」的段参数包接进来。")
-        src = video_path(长视频, "长视频")
+            raise RuntimeError("segment is empty - connect the pack output of the Segment Size node.")
+        src = video_path(video, "video")
         if not src or not os.path.isfile(src):
-            raise RuntimeError("长视频没接上，用 LoadVideo 选一条片子。")
+            raise RuntimeError("video is empty - pick a clip with LoadVideo.")
 
         # 切点按「秒」算；A/B 用源片自己的帧率（源 30 就 30、源 24 就 24，不做任何降帧/去重）
         src_fps = probe_fps(src)
@@ -124,28 +124,28 @@ class TelaBridgeSplit:
         target_fps = max(1.0, min(120.0, target_fps))
         base_fps = target_fps
         if out_fps_cfg > 0 and abs(target_fps - src_fps) >= 0.05:
-            fps_note = ("源 %.2ffps → 手填 %g fps，A/B 切的时候自动转成 %g\n"
+            fps_note = ("source %.2ffps -> forced %g fps, A/B are converted while cutting\n"
                         % (src_fps, target_fps, target_fps))
         else:
-            fps_note = "源 %.2ffps，A/B 原样切不转码\n" % src_fps
+            fps_note = "source %.2ffps, A/B are cut without re-encoding\n" % src_fps
 
-        t0 = max(0.0, float(中间段起点秒))
-        t1_cfg = float(中间段结束秒 or 0)
+        t0 = max(0.0, float(start_seconds))
+        t1_cfg = float(end_seconds or 0)
         sec_cfg = float(seg.get("sec", 0) or 0)
         auto_sec = bool(seg.get("auto_sec", sec_cfg <= 0.0))
         if auto_sec:
             # 段参数时长=0：空洞长度 = 结束点 − 起始点
             if t1_cfg <= t0:
-                raise RuntimeError("段参数时长=0（切点模式）下，「中间段结束秒」必须大于「中间段起点秒」。")
+                raise RuntimeError("With segment duration 0 (cut-point mode), end_seconds must be larger than start_seconds.")
             seg_sec = t1_cfg - t0
             t1 = t1_cfg
-            sec_source = "切点决定（%.2f → %.2f）" % (t0, t1)
+            sec_source = "from cut points (%.2f -> %.2f)" % (t0, t1)
         else:
             seg_sec = sec_cfg
             t1 = t0 + seg_sec
-            sec_source = "段参数填写 %.2f 秒" % seg_sec
+            sec_source = "from segment duration %.2fs" % seg_sec
         if seg_sec <= 0:
-            raise RuntimeError("中间段时长为 0：要么在段参数填时长秒，要么把结束点挪到起点之后。")
+            raise RuntimeError("Middle segment duration is 0: set a duration, or move end_seconds past start_seconds.")
 
         n_guide = snap_guide(int(seg.get("n_guide", 5) or 5))
         total = snap_len(int(round(seg_sec * ENGINE_FPS)) + 2 * n_guide)
@@ -154,36 +154,37 @@ class TelaBridgeSplit:
         total = min(total, 3600)
 
         if t0 * target_fps < 1:
-            raise RuntimeError("中间段起点 %.2f 秒太靠前，前段至少留 1 帧。" % t0)
+            raise RuntimeError("start_seconds %.2f is too early: the front part needs at least 1 frame." % t0)
         if t1 >= dur:
             raise RuntimeError(
-                "切点越界：长视频 %d 帧（%.2f 秒，%.2ffps），中间段从 %.2f 秒起、占 %.2f 秒，"
-                "后段就没了。把起点往前挪、结束点往前收，或把段参数时长调短。"
-                % (n, dur, src_fps, t0, seg_sec, total))
+                "Cut point out of range: the clip has %d frames (%.2fs @%.2ffps), the middle segment starts at %.2fs "
+                "and takes %.2fs, which leaves nothing for B. Move the start earlier, pull the end in, "
+                "or shorten the segment duration."
+                % (n, dur, src_fps, t0, seg_sec))
 
         a_frames = int(round(t0 * base_fps))
         b_frames = int(round((dur - t1) * base_fps))
         seg_out = {**seg, "total": total, "sec": seg_sec, "n_guide": n_guide, "auto_sec": False}
         head = fps_note + (
-            "源：%s  %d 帧（%.2f 秒，容器 %.2ffps）%d×%d\n"
-            "前段 A：0 – %.2f 秒（%d 帧 @%g）\n"
-            "空洞  ：%.2f – %.2f 秒（%s，Tela 生成 %d 帧 = %.2f 秒）← 这段交给 Tela 生成\n"
-            "后段 B：%.2f – %.2f 秒（%d 帧 @%g）\n"
+            "source: %s  %d frames (%.2fs, container %.2ffps) %dx%d\n"
+            "front A : 0 - %.2fs (%d frames @%g)\n"
+            "gap     : %.2f - %.2fs (%s, Tela generates %d frames = %.2fs) <- regenerated by Tela\n"
+            "back  B : %.2f - %.2fs (%d frames @%g)\n"
             % (os.path.basename(src), n, dur, src_fps, sw, sh,
                t0, a_frames, base_fps,
                t0, t1, sec_source, total, seg_sec,
                t1, dur, b_frames, base_fps)
         )
-        if 只演练:
+        if dry_run:
             return ({"a_path": "", "b_path": "", "src_fps": src_fps,
                      "out_fps": int(seg.get("out_fps", 0) or 0),
                      "seg": seg_out, "total": total, "w": seg.get("w"), "h": seg.get("h"),
                      "n_guide": n_guide,
-                     "report": head + "（只演练，没有切文件）"},
+                     "report": head + "(dry run, nothing written)"},
                     total,
-                    head + "（只演练，没有切文件）")
+                    head + "(dry run, nothing written)")
 
-        sub = safe_subdir(输出文件夹, "_split")
+        sub = safe_subdir(output_subfolder, "_split")
         out_root = output_dir(sub, "_split")
         base = os.path.splitext(os.path.basename(src))[0]
         stamp = time.strftime("%Y%m%d_%H%M%S")
@@ -193,8 +194,8 @@ class TelaBridgeSplit:
         cut_frames(src, a_dst, 0.0, t0, audio, base_fps)
         cut_frames(src, b_dst, t1, dur, audio, base_fps)
 
-        report = head + "A → %s\nB → %s\n音频：%s" % (
-            os.path.basename(a_dst), os.path.basename(b_dst), "保留" if audio else "源无音轨")
+        report = head + "A -> %s\nB -> %s\naudio: %s" % (
+            os.path.basename(a_dst), os.path.basename(b_dst), "kept" if audio else "source has no audio track")
         print("[TelaBridgeSplit]\n" + report)
         return ({"a_path": a_dst, "b_path": b_dst, "report": report,
                  "src_fps": src_fps, "out_fps": int(seg.get("out_fps", 0) or 0),
@@ -211,13 +212,13 @@ class TelaSaveVideo:
         return {
             "required": {
                 "images": ("IMAGE",),
-                "输出文件夹": ("STRING", {"default": "telabridge",
-                                    "tooltip": "ComfyUI/output 下的子目录名"}),
-                "文件名": ("STRING", {"default": "",
-                                  "tooltip": "留空 = 自动按时间戳命名；填了也会在后面加时间戳"}),
-                "帧率": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
-                              "tooltip": "0 = 按生成段原生帧率原样存（Tela 出片是 24fps）；"
-                                         "填 25/30/60 = 存的时候补到该帧率"}),
+                "output_subfolder": ("STRING", {"default": "telabridge",
+                                                "tooltip": "Subfolder under ComfyUI/output."}),
+                "filename": ("STRING", {"default": "",
+                                        "tooltip": "Empty = timestamped name. A value is still suffixed with the timestamp."}),
+                "fps": ("INT", {"default": 0, "min": 0, "max": 120, "step": 1,
+                                "tooltip": "0 = keep the native frame rate of the generated segment (Tela outputs 24fps). "
+                                           "25/30/60 = resample while saving."}),
             },
             "optional": {
                 "audio": ("AUDIO",),
@@ -225,18 +226,18 @@ class TelaSaveVideo:
         }
 
     RETURN_TYPES = ("STRING", "STRING")
-    RETURN_NAMES = ("视频路径", "报告")
+    RETURN_NAMES = ("video_path", "report")
     FUNCTION = "run"
     CATEGORY = "MiniMax H3 / TelaBridge"
     OUTPUT_NODE = True
 
-    def run(self, images, 输出文件夹="telabridge", 文件名="", 帧率=0, audio=None):
+    def run(self, images, output_subfolder="telabridge", filename="", fps=0, audio=None):
         n = int(images.shape[0])
         H, W = int(images.shape[1]), int(images.shape[2])
-        fps = float(帧率 or 24)
+        fps = float(fps or 24)
         fps = max(1.0, min(120.0, fps))
-        sub = safe_subdir(输出文件夹, "telabridge")
-        base = safe_name(文件名, "")
+        sub = safe_subdir(output_subfolder, "telabridge")
+        base = safe_name(filename, "")
         stamp = time.strftime("%Y%m%d_%H%M%S")
         name = ("%s_%s" % (base, stamp)) if base else ("video_%s" % stamp)
         out_root = output_dir(sub, "telabridge")
@@ -271,13 +272,13 @@ class TelaSaveVideo:
                 pass
             err = p.stderr.read().decode("utf-8", "replace")
             if p.wait() != 0:
-                raise RuntimeError("编码失败：\n%s" % err[-1200:])
+                raise RuntimeError("Encoding failed:\n%s" % err[-1200:])
         finally:
             import shutil as _sh
             _sh.rmtree(tmp, ignore_errors=True)
 
-        report = "%s  %d 帧（%.2f 秒，%.0ffps）%d×%d%s" % (
-            os.path.basename(dst), n, n / fps, fps, W, H, "，含音轨" if wav else "，无音轨")
+        report = "%s  %d frames (%.2fs, %.0ffps) %dx%d%s" % (
+            os.path.basename(dst), n, n / fps, fps, W, H, ", with audio" if wav else ", no audio")
         print("[TelaSaveVideo] " + report)
         ui = {"images": [{"filename": os.path.basename(dst), "subfolder": sub, "type": "output"}],
               "animated": (True,)}
@@ -290,7 +291,7 @@ NODE_CLASS_MAPPINGS = {
     **_SEG,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "TelaBridgeSplit": "Tela 桥接·长视频按秒切（空洞前后 → A/B）",
-    "TelaSaveVideo": "Tela 桥接·存视频并播放",
+    "TelaBridgeSplit": "TelaBridge Split (long video -> A/B by seconds)",
+    "TelaSaveVideo": "TelaBridge Save Video",
     **_SEG_NAMES,
 }

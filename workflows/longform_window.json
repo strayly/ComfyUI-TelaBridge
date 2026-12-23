@@ -19,34 +19,34 @@
       "inputs": [
         {
           "localized_name": "中间段有效时长秒",
-          "name": "中间段有效时长秒",
+          "name": "segment_seconds",
           "type": "FLOAT",
           "widget": {
-            "name": "中间段有效时长秒"
+            "name": "segment_seconds"
           },
           "link": null
         },
         {
           "localized_name": "首尾引导帧数",
-          "name": "首尾引导帧数",
+          "name": "guide_frames",
           "type": "INT",
           "widget": {
-            "name": "首尾引导帧数"
+            "name": "guide_frames"
           },
           "link": null
         },
         {
           "localized_name": "成片帧率",
-          "name": "成片帧率",
+          "name": "output_fps",
           "type": "INT",
           "widget": {
-            "name": "成片帧率"
+            "name": "output_fps"
           },
           "link": null
         },
         {
           "localized_name": "源视频",
-          "name": "源视频",
+          "name": "source_video",
           "shape": 7,
           "type": "VIDEO",
           "link": null
@@ -54,7 +54,7 @@
       ],
       "outputs": [
         {
-          "name": "宽度",
+          "name": "width",
           "type": "INT",
           "links": [
             1
@@ -62,7 +62,7 @@
           "slot_index": 0
         },
         {
-          "name": "高度",
+          "name": "height",
           "type": "INT",
           "links": [
             2
@@ -70,7 +70,7 @@
           "slot_index": 1
         },
         {
-          "name": "中间段帧数",
+          "name": "middle_frames",
           "type": "INT",
           "links": [
             3
@@ -78,13 +78,13 @@
           "slot_index": 2
         },
         {
-          "name": "段参数包",
+          "name": "segment",
           "type": "TELASEG",
           "links": [],
           "slot_index": 3
         },
         {
-          "name": "说明",
+          "name": "report",
           "type": "STRING",
           "links": [],
           "slot_index": 4
@@ -484,13 +484,13 @@
       ],
       "outputs": [
         {
-          "name": "视频路径",
+          "name": "video_path",
           "type": "STRING",
           "links": [],
           "slot_index": 0
         },
         {
-          "name": "报告",
+          "name": "report",
           "type": "STRING",
           "links": [],
           "slot_index": 1

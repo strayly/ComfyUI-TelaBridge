@@ -4,6 +4,10 @@ Fill the gap between two video clips with the Tela engine (MiniMax H3 Ref2VA) �
 
 🌏 [简体中文](README.md) | [English](README_en.md)
 
+> **v2.0.0: the UI is English-only.** Node titles and every input/output name are now English, as required for ComfyUI-Manager listing; translations go through ComfyUI's official `locales/` mechanism (`locales/zh/nodeDefs.json` keeps the Chinese UI).
+>
+> Workflows built before 2.0.0 keep their links but **widget values may be reset to defaults** — set the parameters once more. The bundled example workflows are already updated.
+
 ---
 
 ## Why
@@ -35,7 +39,7 @@ All under `MiniMax H3 / TelaBridge`. This package is self-contained; ComfyUI-H3B
 | Node | What it does |
 |---|---|
 | `TelaBridgeLongSegment` | One long clip: start/end seconds, regenerate duration, guide frames, fps all on one node. Cuts A/B by the cut points and outputs frame pins, bridge bag and first/last frames directly |
-| `TelaBridgeTwoClip` | Two ready clips: A tail drop seconds (discard that many seconds from the end, default 0), B head drop seconds (discard that many seconds from the head, default 0), plus duration / guide frames / fps. Leave B empty to extend |
+| `TelaBridgeTwoClip` | Two ready clips: `front_trim_seconds` (discard that many seconds from the end, default 0), `back_skip_seconds` (discard that many seconds from the head, default 0), plus `regen_seconds` / `guide_frames` / `output_fps`. Leave B empty to extend |
 
 ### Legacy nodes (kept for old workflows)
 
@@ -53,8 +57,8 @@ Width, height, segment length and hole duration all travel down one wire from th
 > **Video inputs come only from LoadVideo wires**: the integrated nodes no longer expose file dropdowns. Long / front / back clips are attached through standalone `LoadVideo` upload/preview nodes; a missing wire raises an explicit "wire the LoadVideo" error.
 >
 > **Per-segment audio (`TelaConcat`)**:
-> - **A/B audio**: keep the original audio of each source clip, or mute both.
-> - **Middle-segment audio**: `model-generated audio (lip-synced)` (default, uses the sampler's AUDIO so the voice matches the new middle lips) / `mute` / `keep original audio` (long-hole mode cuts the source window; two-clip mode splices A tail + B head with a fade). Background carries over, but original voice will not match the new lip movement.
+> - **`ab_audio`**: `keep_source_audio` (keep each source clip's audio) or `silent` (mute both).
+> - **Middle-segment audio**: `middle_audio` = `model_audio` (default, uses the sampler's AUDIO so the voice matches the new middle lips) / `silent` / `keep_source_audio` (long-hole mode cuts the source window; two-clip mode splices A tail + B head with a fade). Background carries over, but original voice will not match the new lip movement.
 > - Voice and background are mixed in one track; this node does not separate them. To swap music while keeping speech, run vocal separation (UVR / Demucs) externally first.
 
 ---
@@ -126,13 +130,13 @@ Drop your clips into `ComfyUI/input/` and they show up in the `LoadVideo` dropdo
 
 | Param | Default | Notes |
 |---|---|---|
-| Pins per side | 5 | 5 = multi-frame pins. 1 switches to First/Last frame locking instead. 0 = follow the segment node |
-| Segment seconds | 4.0 | Actual length in the final cut. Frame count snaps to 17k+5 (5/22/39…) |
-| B frame offset | 0 | Where B's tail starts. Rarely touched |
-| Hole start second | 6.0 | Long-clip mode: where the hole begins |
-| Dry run | false | Report frame indices without cutting files |
-| Output fps | 0 | 0 = follow the source clip (30 fps in → 30 fps out). 24/25/30/48/60 to force it. The generated segment always runs on a 24 fps internal timeline; this only affects the final cut |
-| fps (TelaSaveVideo) | 0 | For the windowed long-form mode. 0 = 24 fps, 30/60 = write at that rate |
+| `pins_per_side` | 5 | 5 = multi-frame pins. 1 switches to First/Last frame locking instead. 0 = follow the segment node |
+| `segment_seconds` | 4.0 | Actual length in the final cut. Frame count snaps to 17k+5 (5/22/39…) |
+| `back_start_frame` | 0 | Where B's tail starts. Rarely touched |
+| `start_seconds` | 6.0 | Long-clip mode: where the hole begins |
+| `dry_run` | false | Report frame indices without cutting files |
+| `output_fps` | 0 | 0 = follow the source clip (30 fps in → 30 fps out). 24/25/30/48/60 to force it. The generated segment always runs on a 24 fps internal timeline; this only affects the final cut |
+| `fps` (TelaSaveVideo) | 0 | For the windowed long-form mode. 0 = 24 fps, 30/60 = write at that rate |
 
 ### 5 pins vs 1 pin
 
